@@ -1,49 +1,109 @@
-# Factorio AI Optimizer — Phase 1 Desktop Foundation
+# Factorio AI Optimizer
 
-This development branch contains the complete Phase 1 desktop prototype as a verified source bundle.
+A local-first desktop companion for Factorio production planning, ratio analysis,
+and future live factory optimization.
 
-## Included
+Phase 1 is a working deterministic foundation. It does not claim to see or
+control Factorio yet. Instead, it proves the data, calculation, evidence, UI,
+and persistence boundaries that later screen analysis and telemetry will use.
 
-- Tauri 2 desktop shell
-- React 19 + TypeScript interface
-- Deterministic recursive production-chain calculator
-- Machine, furnace, belt, module, power, utilization, and surplus-margin calculations
-- Vanilla 2.0 and initial Space Age profiles
-- Production graph, machine table, raw-material totals, warnings, Ratio Lab, saved plans, and local advisor actions
-- SQLite persistence in desktop mode with browser local-storage fallback
-- Eight Node regression tests
-- Architecture, roadmap, and verification documentation
+## Included in v0.1.0
 
-## Extract the source on Windows
+- Tauri 2 desktop shell with a React 19 and TypeScript interface
+- Browser preview for fast testing before compiling the desktop shell
+- Recursive production-chain calculator with shared-demand aggregation
+- Machine, furnace, belt, module, power, utilization, and surplus calculations
+- Curated Factorio 2.0 base and initial Space Age profiles
+- Production plan, raw inputs, capacity warnings, and deterministic advisor
+- Ratio Lab for mining-drill, belt, and furnace sanity checks
+- Saved plans in SQLite in desktop mode, with local-storage browser fallback
+- Automated calculator and data-integrity regression tests
 
-```powershell
-.\setup-phase1.ps1
-cd phase1-workspace\factorio-ai-optimizer
-```
+The source is stored normally in this repository. There is no nested archive or
+extraction step.
 
-You may also extract `factorio-ai-optimizer-phase1.tar.gz` manually. Its SHA-256 checksum is recorded in `SHA256SUMS.txt`.
+## Quickest Windows test: browser preview
 
-## Install and run
+This path tests the calculator and interface without installing Rust.
 
-Install Node.js LTS, Rust using the MSVC toolchain, Microsoft C++ Build Tools with **Desktop development with C++**, Git, and WebView2. Then run:
+1. Install [Git for Windows](https://git-scm.com/download/win) and the current
+   [Node.js LTS](https://nodejs.org/).
+2. Open PowerShell and run:
+
+   ```powershell
+   git clone https://github.com/Cokkles/factorio-ai-optimizer.git
+   cd factorio-ai-optimizer
+   git switch agent/phase-1-desktop-foundation
+   npm install
+   npm test
+   npm run dev
+   ```
+
+3. Open the local address shown by Vite, normally <http://localhost:1420>.
+4. Stop it with `Ctrl+C`.
+
+Until PR #1 is merged, the `git switch` command is required.
+
+## Run as a Windows desktop app
+
+In addition to Node.js and Git, install the prerequisites in the
+[official Tauri Windows guide](https://v2.tauri.app/start/prerequisites/):
+
+- Microsoft C++ Build Tools with **Desktop development with C++**
+- Rust using the MSVC toolchain
+- Microsoft Edge WebView2 Runtime (normally already installed on Windows 10/11)
+
+Then run:
 
 ```powershell
 npm install
-npm run test
-npm run dev
+npm test
 npm run tauri dev
 ```
 
-Build the Windows installer with:
+Build an installer with:
 
 ```powershell
 npm run tauri build
 ```
 
-The installer artifacts will be under `src-tauri\target\release\bundle\`.
+Tauri writes Windows bundles under `src-tauri\target\release\bundle\`.
 
-## Verification completed in the build environment
+## Verification commands
 
-The deterministic core passed all eight regression tests. The environment lacked Rust and could not access its package registry, so the final frontend dependency build and Windows-native Tauri bundle must be run after installation on the Windows test machine.
+```powershell
+npm test
+npm run typecheck
+npm run build
+```
 
-Phase 1 is read-only relative to Factorio. Blueprint parsing, screen capture, game telemetry, voice, overlays, and direct game actions are intentionally deferred.
+## Accuracy boundary
+
+The bundled profiles are intentionally curated subsets. The base profile covers
+common Nauvis chains through chemical science and processing units. The initial
+Space Age profile adds turbo-belt capacity but does not yet model planet-only
+machines, recipes, quality, belt stacking research, or recycling. Unsupported
+items remain external inputs or unavailable; the application does not guess.
+
+Every plan distinguishes:
+
+- versioned profile facts;
+- deterministic calculations;
+- warnings and explicit assumptions;
+- features that are not yet modeled.
+
+## Repository layout
+
+```text
+src/
+  components/      Planner, ratio, knowledge, saved-plan, and advisor UI
+  core/            Versioned data, types, calculator, and tests
+  storage/         SQLite/local-storage persistence adapter
+src-tauri/         Native Tauri application shell
+docs/              Architecture, verification, and roadmap
+```
+
+## Safety boundary
+
+Phase 1 is read-only relative to Factorio. Future game integration should
+preserve the explicit flow: **observe → analyze → preview → player approval**.

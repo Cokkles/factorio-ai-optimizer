@@ -18,7 +18,7 @@ export function Sidebar({ active, onChange }: { active: ViewId; onChange: (view:
           </button>
         ))}
       </nav>
-      <div className="roadmap-card"><span className="eyebrow">ROADMAP</span><strong>Phase 2 · Calculation engine</strong><div className="progress-track"><span /></div><small>Validated chains, modules, beacons, belts, fuel, and power are online.</small></div>
+      <div className="roadmap-card"><span className="eyebrow">ROADMAP</span><strong>Phase 3 · Conversational planner</strong><div className="progress-track"><span /></div><small>Natural-language goals now route into the deterministic calculation engine.</small></div>
       <div className="sidebar-footer"><span className="status-dot" /><div><strong>Local-first</strong><small>No game control enabled</small></div></div>
     </aside>
   );

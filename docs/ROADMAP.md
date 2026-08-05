@@ -20,12 +20,13 @@
 
 - ✅ Recipe graph, shared demand, raw inputs, exact/build machine counts
 - ✅ Defensive numeric validation with last-valid-plan preservation
+- ✅ Raw text-backed numeric drafts and exact `1000000001` UI regression guard
 - ✅ Exact/whole belt checks and average utilization
 - ✅ Tier 1–3 direct modules, slot limits, and productivity eligibility
 - ✅ Normal Factorio 2.0 beacon effects with diminishing returns
 - ✅ Expected/installed electric power and burner-furnace fuel demand
 - ✅ Mining-productivity Ratio Lab support
-- ✅ Stable calculation keys and 17 automated regression tests
+- ✅ Stable calculation keys and deterministic regression tests
 - ✅ Phase 2 engine and acceptance documentation
 - ⏭️ Inserter, pipe topology, train capacity, spatial beacon sharing, belt
   stacking, and multi-product optimization remain advanced logistics work
@@ -33,8 +34,14 @@
 ## Phase 3 — Conversational planner
 
 - ✅ Deterministic local advisor actions
-- 🚧 Natural-language intent and constraint schema
-- ⏳ Model connection, tool routing, preference profile, and voice input
+- ✅ Natural-language intent and constraint schema for the curated data set
+- ✅ Product/rate/profile/belt/machine/margin/module/beacon extraction
+- ✅ Clarification, unsupported-context, and assumption rules
+- ✅ Editable local player-default profile with explicit-request precedence
+- ✅ Evidence labels and deterministic-engine routing
+- ✅ 33 total automated calculation, input, parser, and data tests
+- ⏳ Optional external model connection and tool routing
+- ⏳ Voice input and richer multi-turn slot filling
 
 ## Phase 4 — Blueprint analysis
 

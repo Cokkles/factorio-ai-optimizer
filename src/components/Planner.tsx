@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { MAX_TARGET_RATE_PER_MINUTE } from "../core/calculator.ts";
 import { getProfile, profiles } from "../core/data.ts";
+import { parseNumericDraft } from "../core/input-validation.ts";
 import type { PlanRequest, ProductionPlan } from "../core/types.ts";
 
 const number = (value: number, digits = 2) => new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
 
 function numericError(raw: string, label: string, minimum: number, maximum: number, whole = false): string {
-  if (raw.trim() === "") return `${label} is required.`;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return `${label} must be a number.`;
-  if (value < minimum || value > maximum) return `${label} must be between ${minimum} and ${maximum.toLocaleString()}.`;
-  if (whole && !Number.isInteger(value)) return `${label} must be a whole number.`;
-  return "";
+  return parseNumericDraft(raw, { label, minimum, maximum, whole, minimumExclusive: minimum === 0 && label === "Target rate" }).error;
 }
 
 export function Planner({ request, plan, onRequestChange, onSave }: { request: PlanRequest; plan: ProductionPlan; onRequestChange: (request: PlanRequest) => void; onSave: () => void }) {
@@ -36,7 +32,7 @@ export function Planner({ request, plan, onRequestChange, onSave }: { request: P
   const assemblers = Object.values(profile.machines).filter((machine) => machine.categories.includes("crafting"));
   const furnaces = Object.values(profile.machines).filter((machine) => machine.categories.includes("smelting"));
   const beaconModules = Object.values(profile.modules).filter((item) => item.productivityBonus === 0);
-  const targetError = numericError(targetDraft, "Target rate", Number.MIN_VALUE, MAX_TARGET_RATE_PER_MINUTE);
+  const targetError = numericError(targetDraft, "Target rate", 0, MAX_TARGET_RATE_PER_MINUTE);
   const marginError = numericError(marginDraft, "Expansion margin", 0, 500);
   const moduleError = numericError(moduleDraft, "Module count", 0, 4, true);
   const beaconCountError = numericError(beaconCountDraft, "Beacon count", 0, 100, true);
@@ -44,20 +40,20 @@ export function Planner({ request, plan, onRequestChange, onSave }: { request: P
 
   return (
     <div className="planner-view">
-      <header className="page-header"><div><span className="eyebrow">PHASE 2 · DETERMINISTIC ENGINE</span><h1>Factory planner</h1><p>Set an output goal. Invalid input stays visible for correction while the last valid calculation remains on screen.</p></div><button className="save-button" disabled={Boolean(targetError || marginError || moduleError || beaconCountError || beaconModulesError)} onClick={onSave}>Save plan</button></header>
+      <header className="page-header"><div><span className="eyebrow">PHASE 3 · CONVERSATIONAL PLANNER</span><h1>Factory planner</h1><p>Set controls directly or describe a production goal to the Companion. Invalid input stays visible while the last valid calculation remains on screen.</p></div><button className="save-button" disabled={Boolean(targetError || marginError || moduleError || beaconCountError || beaconModulesError)} onClick={onSave}>Save plan</button></header>
       <section className="control-panel">
         <label>Game profile<select value={request.profileId} onChange={(event) => update("profileId", event.target.value)}>{Object.values(profiles).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label>Target product<select value={request.targetItemId} onChange={(event) => update("targetItemId", event.target.value)}>{products.map((item) => <option value={item.itemId} key={item.itemId}>{item.itemName}</option>)}</select></label>
-        <label className={targetError ? "invalid-field" : ""}>Items / minute<input type="number" min="0.01" max={MAX_TARGET_RATE_PER_MINUTE} step="any" value={targetDraft} aria-invalid={Boolean(targetError)} onChange={(event) => { const raw = event.target.value; setTargetDraft(raw); commitNumber(raw, "targetRatePerMinute", "Target rate", Number.MIN_VALUE, MAX_TARGET_RATE_PER_MINUTE); }} />{targetError && <small className="field-error">{targetError}</small>}</label>
-        <label className={marginError ? "invalid-field" : ""}>Expansion margin<input type="number" min="0" max="500" value={marginDraft} aria-invalid={Boolean(marginError)} onChange={(event) => { const raw = event.target.value; setMarginDraft(raw); commitNumber(raw, "surplusPercent", "Expansion margin", 0, 500); }} /><span className="input-suffix">%</span>{marginError && <small className="field-error">{marginError}</small>}</label>
+        <label className={targetError ? "invalid-field" : ""}>Items / minute<input type="text" inputMode="decimal" value={targetDraft} aria-invalid={Boolean(targetError)} onChange={(event) => { const raw = event.target.value; setTargetDraft(raw); commitNumber(raw, "targetRatePerMinute", "Target rate", 0, MAX_TARGET_RATE_PER_MINUTE); }} />{targetError && <small className="field-error">{targetError}</small>}</label>
+        <label className={marginError ? "invalid-field" : ""}>Expansion margin<input type="text" inputMode="decimal" value={marginDraft} aria-invalid={Boolean(marginError)} onChange={(event) => { const raw = event.target.value; setMarginDraft(raw); commitNumber(raw, "surplusPercent", "Expansion margin", 0, 500); }} /><span className="input-suffix">%</span>{marginError && <small className="field-error">{marginError}</small>}</label>
         <label>Assembler<select value={request.assemblerId} onChange={(event) => update("assemblerId", event.target.value)}>{assemblers.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label>Furnace<select value={request.furnaceId} onChange={(event) => update("furnaceId", event.target.value)}>{furnaces.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label>Transport belt<select value={request.beltId} onChange={(event) => update("beltId", event.target.value)}>{Object.values(profile.belts).map((item) => <option value={item.id} key={item.id}>{item.name} · {item.itemsPerSecond}/s</option>)}</select></label>
         <label>Direct modules<select value={request.moduleId} onChange={(event) => update("moduleId", event.target.value)}>{Object.values(profile.modules).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-        <label className={moduleError ? "invalid-field" : ""}>Modules / machine<input type="number" min="0" max="4" step="1" value={moduleDraft} disabled={request.moduleId === "none"} aria-invalid={Boolean(moduleError)} onChange={(event) => { const raw = event.target.value; setModuleDraft(raw); commitNumber(raw, "moduleCount", "Module count", 0, 4, true); }} />{moduleError && <small className="field-error">{moduleError}</small>}</label>
+        <label className={moduleError ? "invalid-field" : ""}>Modules / machine<input type="text" inputMode="numeric" value={moduleDraft} disabled={request.moduleId === "none"} aria-invalid={Boolean(moduleError)} onChange={(event) => { const raw = event.target.value; setModuleDraft(raw); commitNumber(raw, "moduleCount", "Module count", 0, 4, true); }} />{moduleError && <small className="field-error">{moduleError}</small>}</label>
         <label>Beacon modules<select value={request.beaconModuleId} onChange={(event) => { const id = event.target.value; onRequestChange({ ...request, beaconModuleId: id, beaconCount: id === "none" ? 0 : Math.max(1, request.beaconCount) }); }}>{beaconModules.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-        <label className={beaconCountError ? "invalid-field" : ""}>Beacons / machine<input type="number" min="0" max="100" step="1" value={beaconCountDraft} disabled={request.beaconModuleId === "none"} aria-invalid={Boolean(beaconCountError)} onChange={(event) => { const raw = event.target.value; setBeaconCountDraft(raw); commitNumber(raw, "beaconCount", "Beacon count", 0, 100, true); }} />{beaconCountError && <small className="field-error">{beaconCountError}</small>}</label>
-        <label className={beaconModulesError ? "invalid-field" : ""}>Modules / beacon<input type="number" min="1" max="2" step="1" value={beaconModulesDraft} disabled={request.beaconModuleId === "none"} aria-invalid={Boolean(beaconModulesError)} onChange={(event) => { const raw = event.target.value; setBeaconModulesDraft(raw); commitNumber(raw, "beaconModulesPerBeacon", "Modules per beacon", 1, 2, true); }} />{beaconModulesError && <small className="field-error">{beaconModulesError}</small>}</label>
+        <label className={beaconCountError ? "invalid-field" : ""}>Beacons / machine<input type="text" inputMode="numeric" value={beaconCountDraft} disabled={request.beaconModuleId === "none"} aria-invalid={Boolean(beaconCountError)} onChange={(event) => { const raw = event.target.value; setBeaconCountDraft(raw); commitNumber(raw, "beaconCount", "Beacon count", 0, 100, true); }} />{beaconCountError && <small className="field-error">{beaconCountError}</small>}</label>
+        <label className={beaconModulesError ? "invalid-field" : ""}>Modules / beacon<input type="text" inputMode="numeric" value={beaconModulesDraft} disabled={request.beaconModuleId === "none"} aria-invalid={Boolean(beaconModulesError)} onChange={(event) => { const raw = event.target.value; setBeaconModulesDraft(raw); commitNumber(raw, "beaconModulesPerBeacon", "Modules per beacon", 1, 2, true); }} />{beaconModulesError && <small className="field-error">{beaconModulesError}</small>}</label>
       </section>
 
       <section className="metric-grid">

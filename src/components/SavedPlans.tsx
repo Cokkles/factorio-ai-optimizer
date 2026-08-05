@@ -1,0 +1,5 @@
+import type { SavedPlanSummary } from "../core/types.ts";
+
+export function SavedPlans({ plans, onLoad, onDelete }: { plans: SavedPlanSummary[]; onLoad: (plan: SavedPlanSummary) => void; onDelete: (id: string) => void }) {
+  return <div><header className="page-header"><div><span className="eyebrow">LOCAL PROJECT LIBRARY</span><h1>Saved plans</h1><p>Desktop mode uses SQLite. Browser preview uses this browser's local storage.</p></div></header><section className="content-card">{plans.length === 0 ? <div className="empty-state"><strong>No saved plans yet.</strong><p>Return to the planner and save a configuration you want to compare later.</p></div> : <ul className="saved-list">{plans.map((plan) => <li key={plan.id}><div><strong>{plan.name}</strong><span>{new Date(plan.createdAt).toLocaleString()}</span><small>{plan.request.targetRatePerMinute}/min · {plan.request.targetItemId.replaceAll("-", " ")}</small></div><div><button onClick={() => onLoad(plan)}>Load</button><button className="danger" onClick={() => onDelete(plan.id)}>Delete</button></div></li>)}</ul>}</section></div>;
+}

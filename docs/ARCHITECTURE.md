@@ -1,0 +1,196 @@
+# Architecture
+
+## Reliability boundary
+
+The AI Companion is divided around one rule: a language model may interpret a
+goal and explain a result, but versioned data and deterministic services must
+establish whether the result is correct.
+
+```mermaid
+flowchart TD
+    Q[Player goal] --> R[Future companion reasoner]
+    D[Versioned game data] --> C[Calculation engine]
+    R --> C
+    C --> E[Evidence-backed answer]
+    V[Future vision and telemetry] --> S[Session state]
+    S --> R
+    C --> B[Future blueprint validator]
+    B --> E
+```
+
+## Phase 3 components
+
+- `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
+- `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
+  belt, fuel, mining-ratio, and power engine.
+- `src/core/input-validation.ts`: raw numeric draft validation that prevents an
+  invalid browser edit from replacing the last valid structured request.
+- `src/core/conversation.ts`: local intent parsing, constraint precedence,
+  clarification, unsupported-context handling, and final request validation.
+- `src/components`: production, ratio, evidence, persistence, and advisor UI.
+- `src/storage/plans.ts`: SQLite in Tauri; local storage in browser preview.
+- `src/storage/preferences.ts`: editable local player defaults; direct requests
+  always take precedence.
+- `src-tauri`: minimal native shell and database permission boundary.
+
+## Conversational pipeline
+
+1. Read player text without mutating the structured plan.
+2. Reject unsupported mod contexts.
+3. Apply saved defaults as lower-priority retrieved context.
+4. Extract profile, product, rate, belt, machines, margin, modules, and beacons.
+5. Ask when product or rate is missing or ambiguous.
+6. Remove preference values superseded by direct instructions.
+7. Validate the completed `PlanRequest` through the deterministic engine.
+8. Apply only a fully valid request and expose parsed constraints/assumptions.
+
+The conversation parser does not calculate recipes, machines, belts, fuel, or
+power. Those remain calculator responsibilities.
+
+## Calculation pipeline
+
+1. Validate profile, product, numeric bounds, machine, belt, direct-module, and
+   beacon choices without replacing the last valid UI state.
+2. Apply the requested surplus margin.
+3. Recursively expand recipes and aggregate shared demands.
+4. Apply recipe-eligible direct modules and Factorio 2.0 beacon transmission.
+5. Calculate exact machine counts and round upward for a build count.
+6. Add burner fuel demand and separate expected electric draw, installed
+   electric capacity, and installed burner capacity.
+7. Calculate exact and whole solid-belt requirements with average utilization.
+8. Return a stable calculation key, assumptions, and modeling-limit warnings.
+
+## Future subsystem boundaries
+
+- Prototype importer for exact game/mod records and provenance.
+- Blueprint decoder, intermediate representation, compiler, and round-trip tests.
+- Optional companion mod for approved structured telemetry.
+- Capture service for hotkeys, selected regions, OCR, and visual evidence.
+- Session model with evidence freshness, goals, research, and preferences.
+- Model-backed reasoner that emits the same validated intent schema instead of
+inventing arithmetic.
+
+## Trust and evidence levels
+
+The system carries the origin and freshness of information instead of flattening
+everything into one answer:
+
+1. **Player instruction** — an explicit current goal or constraint.
+2. **Retrieved fact** — a versioned prototype/source record.
+3. **Calculated result** — deterministic output from normalized facts.
+4. **Observed evidence** — screenshot, tooltip, blueprint, or telemetry record.
+5. **Derived observation** — OCR, recognition, or event classification with a
+   method version and confidence.
+6. **Inference** — a bottleneck diagnosis, layout interpretation, or strategy.
+7. **Preference** — an editable player convention, never universal truth.
+
+Lower-confidence inference cannot silently override a direct instruction or an
+exact applicable source record. Conflicts are preserved for review.
+
+## Target system topology
+
+```mermaid
+flowchart TD
+    UI["Desktop UI"] --> INT["Intent service"]
+    SRC["Profiles and sources"] --> CALC["Calculation engine"]
+    INT --> CALC
+    BP["Blueprint services"] --> CTX["Session context"]
+    VIS["Capture and vision"] --> CTX
+    TEL["Optional telemetry"] --> CTX
+    CTX --> OPT["Diagnosis and optimization"]
+    CALC --> OPT
+    OPT --> OUT["Evidence-backed result"]
+    OUT --> DSP["Dispute ledger"]
+```
+
+The desktop UI orchestrates services but does not own game truth. Blueprint,
+vision, and telemetry inputs converge through a timestamped session model. The
+optimizer consumes validated calculations and current evidence, then emits a
+recommendation with assumptions and tradeoffs.
+
+## Target component ownership
+
+### Source-of-Truth Registry
+
+Owns immutable game/mod profiles, provenance, conflict state, and version-aware
+queries. It does not make production recommendations.
+
+### Calculation Engine
+
+Owns recipe graphs, rates, machines, modules, logistics, fuel, power, and
+constraint evaluation. It accepts structured requests only.
+
+### Intent Service
+
+Owns language/voice normalization, precedence, clarification, and explanation
+framing. A future model adapter must emit the same validated schema as the local
+parser.
+
+### Blueprint Services
+
+Own codec, intermediate representation, entity graphs, analysis, layout,
+validation, encoding, and round-trip comparison. Generated claims require
+validator and fixture evidence.
+
+### Capture and Vision
+
+Owns window selection, crops, OCR, recognition, confidence, and temporary-frame
+retention. It emits observations rather than plans.
+
+### Companion Telemetry
+
+Owns the optional Factorio mod, schema handshake, throttled structured events,
+and disconnect behavior. The desktop remains usable without it.
+
+### Session Context
+
+Owns the current goal, surface/region, selected entities, observations,
+freshness, events, plans, and unresolved information. Stale evidence cannot be
+silently reused as current.
+
+### Diagnosis and Optimization
+
+Owns bottleneck hypotheses, graph optimization, candidate strategies, tradeoff
+scoring, upgrade sequencing, and alert suppression. It reports missing evidence
+and offers reversible corrections.
+
+### Dispute and Evaluation
+
+Owns immutable original results, correction workflow, versioned reruns,
+adjudication, regression linkage, and evaluation metrics.
+
+## Persistence model
+
+The current release uses browser local storage or Tauri SQLite for saved plans
+and preferences. The target local database separates:
+
+- data profiles and source metadata;
+- normalized plan requests and calculation results;
+- blueprint artifacts and validation reports;
+- observations and session events;
+- preferences and learning evidence;
+- disputes, reruns, and audit history.
+
+Large screenshots, saves, prototype exports, and other evidence remain in a
+configured data root; the database stores controlled references and hashes.
+
+## Failure principles
+
+- Invalid drafts preserve the last valid plan.
+- Missing network/model access does not disable deterministic planning.
+- Missing vision or telemetry becomes unknown evidence, not an invented state.
+- Parser/import failures preserve the original input.
+- Profile incompatibility blocks dependent calculations.
+- Blueprint generation never bypasses round-trip and structural validation.
+- Interrupted writes are recoverable and repeated actions are idempotent where
+  practical.
+- Every recommendation can be disputed without deleting its original evidence.
+- Dispute ledger preserving evidence, original analysis, and corrections.
+
+## Privacy defaults
+
+- Local persistence.
+- No account or external AI connection in Phase 3.
+- No game capture or control in Phase 3.
+- Local conversation parsing and preference persistence.
+- Future capture is event-driven and user-configurable, not continuous upload.

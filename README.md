@@ -22,7 +22,7 @@ conversational request layer, browser interface, and Tauri desktop shell. It
 does not yet parse or generate blueprints, capture Factorio, connect to a
 companion mod, or provide proactive live alerts.
 
-The project is being consolidated so `main` is the authoritative tested state;
+`main` is the authoritative tested project state;
 users should not need to discover stacked implementation branches.
 
 ## Current capabilities

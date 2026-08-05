@@ -1,4 +1,4 @@
-import type { Belt, GameProfile, Machine, Module, Recipe } from "./types.ts";
+import type { Beacon, Belt, GameProfile, Machine, Module, Recipe } from "./types.ts";
 
 const itemNames: Record<string, string> = {
   "advanced-circuit": "Advanced circuit",
@@ -31,8 +31,10 @@ const itemNames: Record<string, string> = {
 const fluidIds = new Set(["petroleum-gas", "sulfuric-acid", "water"]);
 const itemKinds = Object.fromEntries(Object.keys(itemNames).map((id) => [id, fluidIds.has(id) ? "fluid" : "solid"])) as GameProfile["itemKinds"];
 
+const productivityExcluded = new Set(["transport-belt", "inserter"]);
+
 function recipe(itemId: string, category: Recipe["category"], timeSeconds: number, outputAmount: number, inputs: Record<string, number>): Recipe {
-  return { itemId, itemName: itemNames[itemId] ?? itemId, category, timeSeconds, outputAmount, inputs };
+  return { itemId, itemName: itemNames[itemId] ?? itemId, category, timeSeconds, outputAmount, inputs, allowsProductivity: !productivityExcluded.has(itemId) };
 }
 
 const recipes: Record<string, Recipe> = {
@@ -58,13 +60,13 @@ const recipes: Record<string, Recipe> = {
 };
 
 const machines: Record<string, Machine> = {
-  "assembling-machine-1": { id: "assembling-machine-1", name: "Assembling machine 1", categories: ["crafting"], craftingSpeed: 0.5, powerKw: 75, moduleSlots: 0 },
-  "assembling-machine-2": { id: "assembling-machine-2", name: "Assembling machine 2", categories: ["crafting"], craftingSpeed: 0.75, powerKw: 150, moduleSlots: 2 },
-  "assembling-machine-3": { id: "assembling-machine-3", name: "Assembling machine 3", categories: ["crafting"], craftingSpeed: 1.25, powerKw: 375, moduleSlots: 4 },
-  "stone-furnace": { id: "stone-furnace", name: "Stone furnace", categories: ["smelting"], craftingSpeed: 1, powerKw: 90, moduleSlots: 0 },
-  "steel-furnace": { id: "steel-furnace", name: "Steel furnace", categories: ["smelting"], craftingSpeed: 2, powerKw: 90, moduleSlots: 0 },
-  "electric-furnace": { id: "electric-furnace", name: "Electric furnace", categories: ["smelting"], craftingSpeed: 2, powerKw: 180, moduleSlots: 2 },
-  "chemical-plant": { id: "chemical-plant", name: "Chemical plant", categories: ["chemistry"], craftingSpeed: 1, powerKw: 210, moduleSlots: 3 }
+  "assembling-machine-1": { id: "assembling-machine-1", name: "Assembling machine 1", categories: ["crafting"], craftingSpeed: 0.5, powerKw: 75, moduleSlots: 0, energySource: "electric" },
+  "assembling-machine-2": { id: "assembling-machine-2", name: "Assembling machine 2", categories: ["crafting"], craftingSpeed: 0.75, powerKw: 150, moduleSlots: 2, energySource: "electric" },
+  "assembling-machine-3": { id: "assembling-machine-3", name: "Assembling machine 3", categories: ["crafting"], craftingSpeed: 1.25, powerKw: 375, moduleSlots: 4, energySource: "electric" },
+  "stone-furnace": { id: "stone-furnace", name: "Stone furnace", categories: ["smelting"], craftingSpeed: 1, powerKw: 90, moduleSlots: 0, energySource: "burner" },
+  "steel-furnace": { id: "steel-furnace", name: "Steel furnace", categories: ["smelting"], craftingSpeed: 2, powerKw: 90, moduleSlots: 0, energySource: "burner" },
+  "electric-furnace": { id: "electric-furnace", name: "Electric furnace", categories: ["smelting"], craftingSpeed: 2, powerKw: 180, moduleSlots: 2, energySource: "electric" },
+  "chemical-plant": { id: "chemical-plant", name: "Chemical plant", categories: ["chemistry"], craftingSpeed: 1, powerKw: 210, moduleSlots: 3, energySource: "electric" }
 };
 
 const baseBelts: Record<string, Belt> = {
@@ -77,12 +79,23 @@ const modules: Record<string, Module> = {
   none: { id: "none", name: "No modules", speedBonus: 0, productivityBonus: 0, energyBonus: 0 },
   "speed-module": { id: "speed-module", name: "Speed module 1", speedBonus: 0.2, productivityBonus: 0, energyBonus: 0.5 },
   "productivity-module": { id: "productivity-module", name: "Productivity module 1", speedBonus: -0.05, productivityBonus: 0.04, energyBonus: 0.4 },
-  "efficiency-module": { id: "efficiency-module", name: "Efficiency module 1", speedBonus: 0, productivityBonus: 0, energyBonus: -0.3 }
+  "speed-module-2": { id: "speed-module-2", name: "Speed module 2", speedBonus: 0.3, productivityBonus: 0, energyBonus: 0.6 },
+  "speed-module-3": { id: "speed-module-3", name: "Speed module 3", speedBonus: 0.5, productivityBonus: 0, energyBonus: 0.7 },
+  "productivity-module-2": { id: "productivity-module-2", name: "Productivity module 2", speedBonus: -0.1, productivityBonus: 0.06, energyBonus: 0.6 },
+  "productivity-module-3": { id: "productivity-module-3", name: "Productivity module 3", speedBonus: -0.15, productivityBonus: 0.1, energyBonus: 0.8 },
+  "efficiency-module": { id: "efficiency-module", name: "Efficiency module 1", speedBonus: 0, productivityBonus: 0, energyBonus: -0.3 },
+  "efficiency-module-2": { id: "efficiency-module-2", name: "Efficiency module 2", speedBonus: 0, productivityBonus: 0, energyBonus: -0.4 },
+  "efficiency-module-3": { id: "efficiency-module-3", name: "Efficiency module 3", speedBonus: 0, productivityBonus: 0, energyBonus: -0.5 }
+};
+
+const beacons: Record<string, Beacon> = {
+  beacon: { id: "beacon", name: "Normal beacon", distributionEffectivity: 1.5, moduleSlots: 2, powerKw: 480 }
 };
 
 function makeProfile(id: string, name: string, expansion: GameProfile["expansion"], belts: Record<string, Belt>, notes: string[]): GameProfile {
   return {
-    id, name, gameVersion: "2.0.x", expansion, notes, itemNames, itemKinds, recipes, machines, belts, modules,
+    id, name, gameVersion: "2.0.x", expansion, notes, itemNames, itemKinds, recipes, machines, belts, modules, beacons,
+    fuelValuesMj: { coal: 4 }, defaultFurnaceFuelId: "coal",
     defaults: { crafting: "assembling-machine-2", smelting: "steel-furnace", chemistry: "chemical-plant" }
   };
 }
@@ -113,7 +126,10 @@ export const defaultRequest = {
   furnaceId: "steel-furnace",
   beltId: "transport-belt",
   moduleId: "none",
-  moduleCount: 0
+  moduleCount: 0,
+  beaconModuleId: "none",
+  beaconCount: 0,
+  beaconModulesPerBeacon: 2
 };
 
 export function getProfile(id: string): GameProfile {

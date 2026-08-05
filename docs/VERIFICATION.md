@@ -16,8 +16,14 @@ Core regression coverage includes:
 - 30 electric mining drills per unstacked yellow belt without bonuses;
 - 48 stone or 24 steel furnaces per unstacked yellow plate belt;
 - shared iron demand across engine-unit dependencies;
-- productivity reducing upstream demand;
-- module-slot enforcement;
+- deterministic equality and stable calculation keys;
+- zero, negative, non-finite, and oversized target rejection;
+- productivity reducing upstream demand and skipping ineligible recipes;
+- tiered module-slot enforcement and the 20% energy floor;
+- Factorio 2.0 square-root beacon diminishing returns;
+- burner coal demand and electric/fuel power separation;
+- whole-belt counts and utilization;
+- mining productivity effects on drill count;
 - fluid/belt separation;
 - Space Age turbo-belt profile exposure;
 - invalid request rejection; and
@@ -25,12 +31,9 @@ Core regression coverage includes:
 
 ## Manual browser smoke test
 
-1. Run `npm run dev`.
-2. Change target, rate, profile, machine, belt, surplus, and module settings.
-3. Confirm the table, resources, metrics, warnings, and advisor update.
-4. Save a plan, open Saved Plans, reload it, and delete it.
-5. Exercise Ratio Lab and Knowledge.
-6. Refresh the page and verify browser-saved plans remain.
+Use the complete checklist in [`TESTING_PHASE_2.md`](TESTING_PHASE_2.md). It
+includes invalid input, baseline circuit values, burner/electric separation,
+tiered modules, beacons, belt utilization, mining productivity, and persistence.
 
 ## Native verification
 
@@ -41,6 +44,6 @@ On a Windows machine with the official Tauri prerequisites:
 3. Run `npm run tauri build`.
 4. Install the generated bundle and repeat the planner/persistence smoke test.
 
-The Linux build environment used to prepare Phase 1 does not have Rust or the
+The Linux build environment used to prepare Phase 2 does not have Rust or the
 Windows native toolchain. A successful web build does not substitute for this
 Windows-native verification.

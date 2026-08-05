@@ -18,6 +18,7 @@
 body { margin: 0; min-width: 1180px; min-height: 100vh; background: radial-gradient(circle at 55% -15%, #313320 0, transparent 37rem), var(--bg); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
 .app-shell { min-height: 100vh; display: grid; grid-template-columns: 245px minmax(650px, 1fr) 310px; }
 .sidebar { position: sticky; top: 0; height: 100vh; padding: 26px 18px 20px; display: flex; flex-direction: column; background: #141815; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 28px; }
@@ -56,6 +57,8 @@ label { position: relative; display: grid; gap: 7px; color: var(--muted); font-s
 input, select { width: 100%; height: 42px; padding: 0 11px; color: #f3f4f3; border: 1px solid #39423c; background: var(--panel-light); }
 input:focus, select:focus { outline: 2px solid var(--yellow); outline-offset: 1px; }
 input:disabled { opacity: .45; }
+.invalid-field input { border-color: var(--red); }
+.field-error { color: #ffaaa2; font-size: .62rem; font-weight: 700; letter-spacing: 0; line-height: 1.35; text-transform: none; }
 .input-suffix { position: absolute; right: 12px; bottom: 12px; color: var(--orange); }
 .metric-grid, .ratio-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
 .ratio-grid { grid-template-columns: repeat(3, 1fr); }
@@ -120,4 +123,5 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
 .evidence-grid p, .prose p { color: var(--muted); line-height: 1.6; }
 .prose h2 { margin: 7px 0; }
 .error-banner { margin-bottom: 16px; padding: 11px; color: #ffbbb5; border-left: 3px solid var(--red); background: rgba(239,112,101,.1); }
+.power-note { margin: 14px 0 0; color: var(--yellow); font-size: .7rem; }
 @media (max-width: 1350px) { .app-shell { grid-template-columns: 220px minmax(650px, 1fr); } .companion-panel { position: relative; grid-column: 2; height: auto; border-top: 1px solid var(--line); border-left: 0; } }

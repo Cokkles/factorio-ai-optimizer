@@ -8,6 +8,7 @@ export interface Recipe {
   timeSeconds: number;
   outputAmount: number;
   inputs: Record<string, number>;
+  allowsProductivity: boolean;
 }
 
 export interface Machine {
@@ -17,6 +18,7 @@ export interface Machine {
   craftingSpeed: number;
   powerKw: number;
   moduleSlots: number;
+  energySource: "electric" | "burner";
 }
 
 export interface Belt {
@@ -33,6 +35,14 @@ export interface Module {
   energyBonus: number;
 }
 
+export interface Beacon {
+  id: string;
+  name: string;
+  distributionEffectivity: number;
+  moduleSlots: number;
+  powerKw: number;
+}
+
 export interface GameProfile {
   id: string;
   name: string;
@@ -45,6 +55,9 @@ export interface GameProfile {
   machines: Record<string, Machine>;
   belts: Record<string, Belt>;
   modules: Record<string, Module>;
+  beacons: Record<string, Beacon>;
+  fuelValuesMj: Record<string, number>;
+  defaultFurnaceFuelId: string;
   defaults: Record<RecipeCategory, string>;
 }
 
@@ -58,6 +71,9 @@ export interface PlanRequest {
   beltId: string;
   moduleId: string;
   moduleCount: number;
+  beaconModuleId: string;
+  beaconCount: number;
+  beaconModulesPerBeacon: number;
 }
 
 export interface ProductionNode {
@@ -72,7 +88,12 @@ export interface ProductionNode {
   utilizationPercent: number;
   outputCapacityPerMinute: number;
   activePowerKw: number;
+  installedPowerKw: number;
+  energySource: Machine["energySource"];
   moduleCount: number;
+  beaconCount: number;
+  speedMultiplier: number;
+  productivityMultiplier: number;
 }
 
 export interface Requirement {
@@ -81,11 +102,13 @@ export interface Requirement {
   kind: ItemKind;
   requiredPerMinute: number;
   beltsRequired: number | null;
+  fullBelts: number | null;
+  lastBeltUtilizationPercent: number | null;
+  source: "recipe" | "fuel" | "combined";
 }
 
 export interface ProductionPlan {
   id: string;
-  createdAt: string;
   profileName: string;
   request: PlanRequest;
   targetItemName: string;
@@ -96,6 +119,10 @@ export interface ProductionPlan {
   allRequirements: Requirement[];
   totalMachines: number;
   totalActivePowerKw: number;
+  totalInstalledElectricPowerKw: number;
+  totalInstalledFuelPowerKw: number;
+  estimatedBeaconPowerKwUpperBound: number;
+  calculationKey: string;
   warnings: string[];
   assumptions: string[];
 }

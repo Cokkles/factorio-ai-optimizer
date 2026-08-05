@@ -18,10 +18,17 @@
 
 ## Phase 2 — Deterministic calculations
 
-- ✅ Recipe graph, shared demand, machine counts, belt checks, and active power
-- ✅ Direct tier-1 module effects and per-machine slot limits
-- 🚧 Mining, fuels, inserters, fluids, beacon layouts, and train capacity
-- ⏳ Multi-product and mathematical optimization objectives
+- ✅ Recipe graph, shared demand, raw inputs, exact/build machine counts
+- ✅ Defensive numeric validation with last-valid-plan preservation
+- ✅ Exact/whole belt checks and average utilization
+- ✅ Tier 1–3 direct modules, slot limits, and productivity eligibility
+- ✅ Normal Factorio 2.0 beacon effects with diminishing returns
+- ✅ Expected/installed electric power and burner-furnace fuel demand
+- ✅ Mining-productivity Ratio Lab support
+- ✅ Stable calculation keys and 17 automated regression tests
+- ✅ Phase 2 engine and acceptance documentation
+- ⏭️ Inserter, pipe topology, train capacity, spatial beacon sharing, belt
+  stacking, and multi-product optimization remain advanced logistics work
 
 ## Phase 3 — Conversational planner
 

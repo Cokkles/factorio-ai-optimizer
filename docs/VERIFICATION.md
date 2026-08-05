@@ -10,40 +10,55 @@ npm run typecheck
 npm run build
 ```
 
-Core regression coverage includes:
+Phase 3 has 33 automated tests covering:
 
-- canonical 3:2 copper-cable/electronic-circuit assembler ratio;
-- 30 electric mining drills per unstacked yellow belt without bonuses;
-- 48 stone or 24 steel furnaces per unstacked yellow plate belt;
-- shared iron demand across engine-unit dependencies;
-- deterministic equality and stable calculation keys;
-- zero, negative, non-finite, and oversized target rejection;
-- productivity reducing upstream demand and skipping ineligible recipes;
-- tiered module-slot enforcement and the 20% energy floor;
-- Factorio 2.0 square-root beacon diminishing returns;
-- burner coal demand and electric/fuel power separation;
-- whole-belt counts and utilization;
-- mining productivity effects on drill count;
-- fluid/belt separation;
-- Space Age turbo-belt profile exposure;
-- invalid request rejection; and
-- data label/quantity integrity.
+- canonical 3:2 cable/circuit ratio;
+- shared dependency aggregation;
+- mining and furnace ratios;
+- tiered modules, productivity restrictions, and energy floor;
+- Factorio 2.0 beacon diminishing returns;
+- burner fuel and electric/fuel power separation;
+- belt utilization, fluids, and Space Age turbo-belt exposure;
+- deterministic calculation equality and stable keys;
+- zero, negative, blank, malformed, non-finite, and oversized numeric drafts;
+- exact `1000000001` last-valid-state preservation;
+- per-minute, per-second, and full-belt language parsing;
+- product, profile, belt, machine, margin, module, and beacon extraction;
+- missing and ambiguous constraint clarification;
+- unsupported mod contexts;
+- preference application and direct-instruction precedence;
+- stale or corrupt preference rejection;
+- exact `1000000001` conversational rejection; and
+- deterministic parser equality.
 
 ## Manual browser smoke test
 
-Use the complete checklist in [`TESTING_PHASE_2.md`](TESTING_PHASE_2.md). It
-includes invalid input, baseline circuit values, burner/electric separation,
-tiered modules, beacons, belt utilization, mining productivity, and persistence.
+Use [`TESTING_PHASE_3.md`](TESTING_PHASE_3.md). It contains the exact reported
+oversized-input regression, baseline conversation values, clarification,
+preferences, Space Age conversion, unsupported context, and persistence.
+
+## Runtime smoke test
+
+Start the local server:
+
+```text
+npm run dev
+```
+
+Verify that the root document responds, the Phase 3 interface renders, and the
+browser console contains no uncaught error during the oversized-input and basic
+conversation tests.
 
 ## Native verification
 
-On a Windows machine with the official Tauri prerequisites:
+On Windows with the official Tauri prerequisites:
 
 1. Run `npm run tauri dev`.
-2. Save, reload, and delete a plan to verify SQLite permissions.
-3. Run `npm run tauri build`.
-4. Install the generated bundle and repeat the planner/persistence smoke test.
+2. Repeat the oversized-input and Companion tests.
+3. Save, reload, and delete a plan to verify SQLite permissions.
+4. Save, apply, override, and clear player defaults.
+5. Run `npm run tauri build`.
+6. Install the bundle and repeat the abbreviated smoke test.
 
-The Linux build environment used to prepare Phase 2 does not have Rust or the
-Windows native toolchain. A successful web build does not substitute for this
-Windows-native verification.
+The Linux preparation environment does not have the Windows native toolchain.
+A successful web build does not substitute for Windows-native verification.

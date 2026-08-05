@@ -76,6 +76,15 @@ export interface PlanRequest {
   beaconModulesPerBeacon: number;
 }
 
+export interface PlayerPreferences {
+  profileId?: string;
+  beltId?: string;
+  assemblerId?: string;
+  furnaceId?: string;
+  surplusPercent?: number;
+  explanationDepth?: "concise" | "detailed";
+}
+
 export interface ProductionNode {
   itemId: string;
   itemName: string;

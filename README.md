@@ -1,10 +1,11 @@
-# Factorio AI Optimizer
+# Factorio AI Companion
 
 A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.3.0 completes the first testable Phase 3 conversational planner. The
+Version 0.3.0 completes the first testable Phase 3 conversational planner and
+establishes the documented foundation for the full Factorio AI Companion. The
 Companion converts supported player language into a structured `PlanRequest`;
 the versioned data profile and deterministic calculation engine remain the
 authority for every production result.
@@ -12,7 +13,19 @@ authority for every production result.
 The application does not claim to see or control Factorio. It does not send
 questions to an external language model in this phase.
 
-## Phase 3 capabilities
+## Project status
+
+**Phase 3 complete; Phase 4 blueprint analysis is next.**
+
+The repository contains a runnable local planner, deterministic engine,
+conversational request layer, browser interface, and Tauri desktop shell. It
+does not yet parse or generate blueprints, capture Factorio, connect to a
+companion mod, or provide proactive live alerts.
+
+The project is being consolidated so `main` is the authoritative tested state;
+users should not need to discover stacked implementation branches.
+
+## Current capabilities
 
 - natural-language product and production-rate extraction;
 - items/second to items/minute conversion;
@@ -55,7 +68,7 @@ Stop the current development server with `Ctrl+C`, then run:
 ```powershell
 cd C:\Users\Brian\factorio-ai-optimizer
 git fetch origin
-git switch agent/phase-3-conversational-planner
+git switch main
 git pull --ff-only
 npm install
 npm test
@@ -65,9 +78,7 @@ npm run dev
 Open the Vite address, normally <http://localhost:1420>. Stop the server with
 `Ctrl+C`.
 
-If the folder is stored elsewhere, change only the first `cd` path. Until the
-stacked Phase 1–3 pull requests are merged, switching to the Phase 3 branch is
-required.
+If the folder is stored elsewhere, change only the first `cd` path.
 
 ## New Windows checkout
 
@@ -77,7 +88,6 @@ Install [Git for Windows](https://git-scm.com/download/win) and the current
 ```powershell
 git clone https://github.com/Cokkles/factorio-ai-optimizer.git
 cd factorio-ai-optimizer
-git switch agent/phase-3-conversational-planner
 npm install
 npm test
 npm run dev
@@ -203,6 +213,48 @@ Wiki documentation for [transport-belt throughput](https://wiki.factorio.com/Tra
 The conversational layer changes how requests are captured; it does not change
 or supersede these underlying Factorio facts.
 
+## Core principles
+
+- Local-first and privacy-conscious
+- Advisory behavior; no unattended gameplay control
+- Versioned data and deterministic math establish correctness
+- Evidence remains separate from interpretation
+- Unknown, stale, conflicting, and unsupported states remain explicit
+- Player preferences are editable and never presented as universal truth
+- Every important conclusion is explainable, disputable, and revisable
+
+## Documentation map
+
+Start here:
+
+- [Project Charter](docs/PROJECT_CHARTER.md) — mission, scope, subsystems,
+  success criteria, and governance
+- [Product and System Requirements](docs/REQUIREMENTS.md) — normative behavior
+  for data, calculations, blueprints, vision, telemetry, and recommendations
+- [Architecture](docs/ARCHITECTURE.md) — reliability boundaries and current
+  component ownership
+- [Phase Specifications](docs/PHASE_SPECIFICATIONS.md) — complete Phase 0–11
+  deliverables and exit conditions
+- [Roadmap](docs/ROADMAP.md) — current status and immediate build order
+- [Data, Sources, and Provenance](docs/DATA_AND_SOURCES.md) — source priority,
+  profile records, import policy, and current data limits
+- [Safety, Privacy, and Integration](docs/SAFETY_PRIVACY.md) — allowed inputs,
+  prohibited actions, retention, and external-AI boundary
+- [Evaluation, Disputes, and Corrections](docs/EVALUATION_AND_DISPUTES.md) — test
+  layers, release gates, and correction workflow
+- [Windows Setup and Testing](docs/SETUP_AND_TESTING.md) — clean installation,
+  updates, desktop prerequisites, and acceptance tests
+- [Development and Governance](docs/DEVELOPMENT_GOVERNANCE.md) — branch, review,
+  schema, evidence, and repository policies
+
+Implemented-phase technical references:
+
+- [Phase 2 Engine](docs/PHASE_2_ENGINE.md)
+- [Phase 2 Acceptance Tests](docs/TESTING_PHASE_2.md)
+- [Phase 3 Conversation Layer](docs/PHASE_3_CONVERSATION.md)
+- [Phase 3 Acceptance Tests](docs/TESTING_PHASE_3.md)
+- [Verification Record](docs/VERIFICATION.md)
+
 ## Repository layout
 
 ```text
@@ -211,8 +263,16 @@ src/
   core/            Versioned data, calculator, input validation, parser, tests
   storage/         Saved-plan and editable-preference persistence
 src-tauri/         Native Tauri application shell
-docs/              Architecture, formulas, phase testing, and roadmap
+docs/              Charter, requirements, architecture, phases, safety, data,
+                   evaluation, setup, formulas, and acceptance testing
 ```
+
+## Data boundary
+
+Git stores source code, schemas, documentation, citations, and small synthetic
+fixtures. Normal screenshots, saves, telemetry, private blueprint libraries,
+recordings, credentials, and external-model payloads remain in configured local
+storage and are not committed.
 
 ## Safety boundary
 

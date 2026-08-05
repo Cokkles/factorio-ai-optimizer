@@ -1,73 +1,96 @@
 # Roadmap
 
-## Phase 0 — Foundation
+The roadmap distinguishes delivered foundations from complete end-state phase
+requirements. A checkmark means the listed capability exists and is tested; it
+does not imply the entire future subsystem is finished.
 
-- ✅ Desktop/browser shell and repository structure
-- ✅ Deterministic evidence boundary
-- ✅ Local persistence adapter
-- ✅ Automated core regression tests
-- 🚧 Windows-native build verification and signed releases
+## Current stable target — Version 0.3.0
 
-## Phase 1 — Source-of-truth data
+- ✅ Browser and Tauri desktop foundation
+- ✅ Curated Factorio 2.0 data subset
+- ✅ Deterministic production engine for supported chains
+- ✅ Module, beacon, belt, fuel, and power calculations
+- ✅ Natural-language request parser and clarification
+- ✅ Saved plans and editable player defaults
+- ✅ 33 automated tests
+- ✅ Detailed project, safety, data, evaluation, and setup documentation
 
-- ✅ Curated Factorio 2.0 common-production subset
-- ✅ Base and initial Space Age profile separation
-- 🚧 Complete prototype-data importer with source metadata
-- ⏳ Installed-mod fingerprint and overrides
-- ⏳ Quality, planet, recycling, and belt-stacking rules
+## Phase status
 
-## Phase 2 — Deterministic calculations
+| Phase | Name | Status |
+|---:|---|---|
+| 0 | Project foundation | Core complete; release packaging remains |
+| 1 | Source-of-truth data | Partial curated subset |
+| 2 | Deterministic calculations | Core complete; advanced logistics remain |
+| 3 | Conversational planner | Deterministic baseline complete |
+| 4 | Blueprint parser/analyzer | Next implementation phase |
+| 5 | Blueprint generator | Planned |
+| 6 | Manual screenshot analysis | Planned |
+| 7 | Companion telemetry mod | Planned |
+| 8 | Live passive companion | Planned |
+| 9 | Proactive bottleneck detection | Planned |
+| 10 | Advanced factory optimization | Planned |
+| 11 | Personalized learning companion | Planned |
 
-- ✅ Recipe graph, shared demand, raw inputs, exact/build machine counts
-- ✅ Defensive numeric validation with last-valid-plan preservation
-- ✅ Raw text-backed numeric drafts and exact `1000000001` UI regression guard
-- ✅ Exact/whole belt checks and average utilization
-- ✅ Tier 1–3 direct modules, slot limits, and productivity eligibility
-- ✅ Normal Factorio 2.0 beacon effects with diminishing returns
-- ✅ Expected/installed electric power and burner-furnace fuel demand
-- ✅ Mining-productivity Ratio Lab support
-- ✅ Stable calculation keys and deterministic regression tests
-- ✅ Phase 2 engine and acceptance documentation
-- ⏭️ Inserter, pipe topology, train capacity, spatial beacon sharing, belt
-  stacking, and multi-product optimization remain advanced logistics work
+## Immediate build order
 
-## Phase 3 — Conversational planner
+1. Complete prototype import and installed-profile provenance.
+2. Expand deterministic tests across full imported data.
+3. Implement blueprint codec and semantic round-trip fixtures.
+4. Add blueprint entity graph, bill of materials, and structural validation.
+5. Generate and validate small blueprint families.
+6. Package a repeatable Windows desktop release.
+7. Add user-triggered capture and confidence-calibrated recognition.
+8. Build optional versioned telemetry.
+9. Combine evidence into a recoverable live session context.
+10. Introduce conservative proactive alerts.
+11. Expand to whole-factory optimization and personalization.
 
-- ✅ Deterministic local advisor actions
-- ✅ Natural-language intent and constraint schema for the curated data set
-- ✅ Product/rate/profile/belt/machine/margin/module/beacon extraction
-- ✅ Clarification, unsupported-context, and assumption rules
-- ✅ Editable local player-default profile with explicit-request precedence
-- ✅ Evidence labels and deterministic-engine routing
-- ✅ 33 total automated calculation, input, parser, and data tests
-- ⏳ Optional external model connection and tool routing
-- ⏳ Voice input and richer multi-turn slot filling
+## Phase 4 next deliverable
 
-## Phase 4 — Blueprint analysis
+The next development milestone is blueprint analysis, not continuous computer
+vision. The first Phase 4 increment should:
 
-- 🚧 Blueprint decoder/encoder and round-trip tests
-- ⏳ Entity graph, bill of materials, recipe and connection extraction
-- ⏳ Structural, power, logistics, and throughput validation
+- decode ordinary blueprint strings and books;
+- preserve all supported fields;
+- construct an entity and connection graph;
+- produce a bill of materials;
+- report recipes, power entities, belts, inserters, and obvious collisions;
+- re-encode and compare semantic equivalence;
+- include sanitized real-game fixtures and invalid-string tests.
 
-## Phase 5 — Blueprint generation
+## Parallel work tracks
 
-- ⏳ Structured blueprint intermediate representation
-- ⏳ Validated templates for smelting, circuits, gears, science, and mining
-- ⏳ Collision, logistics, technology, and in-game fixture tests
+### Windows release readiness
 
-## Phase 6 — Screenshot analysis
+- Native Tauri compile on Windows
+- Installer and clean-machine verification
+- Upgrade/uninstall behavior
+- Data-location documentation
+- Signing and checksum strategy
 
-- ⏳ User-triggered window/region capture
-- ⏳ UI classification, OCR, tooltip, entity, and belt recognition
-- ⏳ Confidence labels and missing-evidence workflow
+### Data completeness
 
-## Phase 7 — Companion telemetry mod
+- Prototype export tooling
+- Space Age, quality, recycling, planets, and belt stacking
+- Mod profiles and startup settings
+- Semantic diffs and saved-plan recalculation
 
-- ⏳ Selected entity, recipe, status, research, production, power, and trains
-- ⏳ Secure local transport and version handshake
+### Evaluation corpus
 
-## Phase 8 — Live companion
+- Canonical ratios
+- Blueprint round trips
+- Visual calibration fixtures
+- Alert usefulness sessions
+- Verified disputes and regression cases
 
-- ⏳ Voice, hotkeys, session timeline, quiet mode, and clipboard blueprints
-- ⏳ Conservative bottleneck alerts with duration, severity, and cooldowns
-- ⏳ Dispute/correction ledger and evaluation feedback
+## Deferred until prerequisites exist
+
+- Continuous full-screen understanding before manual capture is reliable
+- Proactive alerts before evidence freshness and suppression rules exist
+- Whole-factory optimization before complete profile and blueprint graphs exist
+- Personal skill conclusions before repeated, inspectable evidence exists
+- Direct in-game control or unattended gameplay
+
+For complete deliverables and exit conditions, see
+[Phase Specifications](PHASE_SPECIFICATIONS.md).

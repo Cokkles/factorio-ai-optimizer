@@ -68,7 +68,123 @@ power. Those remain calculator responsibilities.
 - Capture service for hotkeys, selected regions, OCR, and visual evidence.
 - Session model with evidence freshness, goals, research, and preferences.
 - Model-backed reasoner that emits the same validated intent schema instead of
-  inventing arithmetic.
+inventing arithmetic.
+
+## Trust and evidence levels
+
+The system carries the origin and freshness of information instead of flattening
+everything into one answer:
+
+1. **Player instruction** — an explicit current goal or constraint.
+2. **Retrieved fact** — a versioned prototype/source record.
+3. **Calculated result** — deterministic output from normalized facts.
+4. **Observed evidence** — screenshot, tooltip, blueprint, or telemetry record.
+5. **Derived observation** — OCR, recognition, or event classification with a
+   method version and confidence.
+6. **Inference** — a bottleneck diagnosis, layout interpretation, or strategy.
+7. **Preference** — an editable player convention, never universal truth.
+
+Lower-confidence inference cannot silently override a direct instruction or an
+exact applicable source record. Conflicts are preserved for review.
+
+## Target system topology
+
+```mermaid
+flowchart TD
+    UI["Desktop UI"] --> INT["Intent service"]
+    SRC["Profiles and sources"] --> CALC["Calculation engine"]
+    INT --> CALC
+    BP["Blueprint services"] --> CTX["Session context"]
+    VIS["Capture and vision"] --> CTX
+    TEL["Optional telemetry"] --> CTX
+    CTX --> OPT["Diagnosis and optimization"]
+    CALC --> OPT
+    OPT --> OUT["Evidence-backed result"]
+    OUT --> DSP["Dispute ledger"]
+```
+
+The desktop UI orchestrates services but does not own game truth. Blueprint,
+vision, and telemetry inputs converge through a timestamped session model. The
+optimizer consumes validated calculations and current evidence, then emits a
+recommendation with assumptions and tradeoffs.
+
+## Target component ownership
+
+### Source-of-Truth Registry
+
+Owns immutable game/mod profiles, provenance, conflict state, and version-aware
+queries. It does not make production recommendations.
+
+### Calculation Engine
+
+Owns recipe graphs, rates, machines, modules, logistics, fuel, power, and
+constraint evaluation. It accepts structured requests only.
+
+### Intent Service
+
+Owns language/voice normalization, precedence, clarification, and explanation
+framing. A future model adapter must emit the same validated schema as the local
+parser.
+
+### Blueprint Services
+
+Own codec, intermediate representation, entity graphs, analysis, layout,
+validation, encoding, and round-trip comparison. Generated claims require
+validator and fixture evidence.
+
+### Capture and Vision
+
+Owns window selection, crops, OCR, recognition, confidence, and temporary-frame
+retention. It emits observations rather than plans.
+
+### Companion Telemetry
+
+Owns the optional Factorio mod, schema handshake, throttled structured events,
+and disconnect behavior. The desktop remains usable without it.
+
+### Session Context
+
+Owns the current goal, surface/region, selected entities, observations,
+freshness, events, plans, and unresolved information. Stale evidence cannot be
+silently reused as current.
+
+### Diagnosis and Optimization
+
+Owns bottleneck hypotheses, graph optimization, candidate strategies, tradeoff
+scoring, upgrade sequencing, and alert suppression. It reports missing evidence
+and offers reversible corrections.
+
+### Dispute and Evaluation
+
+Owns immutable original results, correction workflow, versioned reruns,
+adjudication, regression linkage, and evaluation metrics.
+
+## Persistence model
+
+The current release uses browser local storage or Tauri SQLite for saved plans
+and preferences. The target local database separates:
+
+- data profiles and source metadata;
+- normalized plan requests and calculation results;
+- blueprint artifacts and validation reports;
+- observations and session events;
+- preferences and learning evidence;
+- disputes, reruns, and audit history.
+
+Large screenshots, saves, prototype exports, and other evidence remain in a
+configured data root; the database stores controlled references and hashes.
+
+## Failure principles
+
+- Invalid drafts preserve the last valid plan.
+- Missing network/model access does not disable deterministic planning.
+- Missing vision or telemetry becomes unknown evidence, not an invented state.
+- Parser/import failures preserve the original input.
+- Profile incompatibility blocks dependent calculations.
+- Blueprint generation never bypasses round-trip and structural validation.
+- Interrupted writes are recoverable and repeated actions are idempotent where
+  practical.
+- Every recommendation can be disputed without deleting its original evidence.
 - Dispute ledger preserving evidence, original analysis, and corrections.
 
 ## Privacy defaults

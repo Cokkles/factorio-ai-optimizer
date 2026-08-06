@@ -10,7 +10,23 @@ npm run typecheck
 npm run build
 ```
 
-Phase 3 has 33 automated tests covering:
+Version 0.4.0 has 57 automated tests. In addition to the retained Phase 1–3
+coverage below, Phase 4 covers:
+
+- exchange-string zlib/base64 and raw JSON decoding;
+- format-byte, base64, zlib, UTF-8, JSON, root, size, depth, and value limits;
+- unknown-field-preserving semantic round trips;
+- a public game-exported string from the official Factorio wiki/changelog;
+- Factorio map-version decoding;
+- nested books and embedded planner traversal;
+- entity, tile, and requested-item bills of materials;
+- legacy connections and Factorio 2.x wire tuples;
+- profile-backed unmodified production estimates;
+- duplicate IDs, invalid directions, exact-center overlaps, dangling wires,
+  profile mismatch, pole coverage, and open inserter endpoints; and
+- standalone planner handling.
+
+Retained calculator/conversation coverage includes:
 
 - canonical 3:2 cable/circuit ratio;
 - shared dependency aggregation;
@@ -33,9 +49,9 @@ Phase 3 has 33 automated tests covering:
 
 ## Manual browser smoke test
 
-Use [`TESTING_PHASE_3.md`](TESTING_PHASE_3.md). It contains the exact reported
-oversized-input regression, baseline conversation values, clarification,
-preferences, Space Age conversion, unsupported context, and persistence.
+Use [`TESTING_PHASE_4.md`](TESTING_PHASE_4.md) for blueprint acceptance and
+[`TESTING_PHASE_3.md`](TESTING_PHASE_3.md) for the retained conversational and
+oversized-input regressions.
 
 ## Runtime smoke test
 
@@ -45,9 +61,9 @@ Start the local server:
 npm run dev
 ```
 
-Verify that the root document responds, the Phase 3 interface renders, and the
-browser console contains no uncaught error during the oversized-input and basic
-conversation tests.
+Verify that the root document responds, the Phase 4 interface renders, and the
+browser console contains no uncaught error during invalid-blueprint recovery,
+round-trip export, oversized planner input, and basic conversation tests.
 
 ## Native verification
 

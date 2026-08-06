@@ -13,7 +13,7 @@ npm run build
 
 Expected:
 
-- 33 tests pass;
+- the original 33 Phase 3 tests remain within the current 57-test suite;
 - TypeScript strict checking passes;
 - the Vite production build completes.
 

@@ -4,29 +4,43 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.3.0 completes the first testable Phase 3 conversational planner and
-establishes the documented foundation for the full Factorio AI Companion. The
-Companion converts supported player language into a structured `PlanRequest`;
-the versioned data profile and deterministic calculation engine remain the
-authority for every production result.
+Version 0.4.0 completes the first testable Phase 4 blueprint parser and
+structural analyzer while retaining the Phase 3 conversational planner. The
+Companion can locally decode ordinary Factorio 2.x blueprints, nested books,
+and planners, preserve their complete JSON, and generate an evidence-bounded
+analysis. Versioned data and deterministic services remain authoritative.
 
 The application does not claim to see or control Factorio. It does not send
 questions to an external language model in this phase.
 
 ## Project status
 
-**Phase 3 complete; Phase 4 blueprint analysis is next.**
+**Phase 4 blueprint analysis is ready for acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
-conversational request layer, browser interface, and Tauri desktop shell. It
-does not yet parse or generate blueprints, capture Factorio, connect to a
-companion mod, or provide proactive live alerts.
+conversational request layer, blueprint analyzer, browser interface, and Tauri
+desktop shell. It does not yet generate blueprints, capture Factorio, connect
+to a companion mod, or provide proactive live alerts.
 
 `main` is the authoritative tested project state;
 users should not need to discover stacked implementation branches.
 
 ## Current capabilities
 
+- local Factorio exchange-string and raw JSON decoding;
+- ordinary blueprints, nested blueprint books, upgrade planners, and
+  deconstruction planners;
+- semantics-preserving decode/re-encode checks with unknown-field retention;
+- entity graphs covering legacy connections, neighbours, and Factorio 2.x wire
+  tuples;
+- bills of materials for entities, construction tiles, and requested items;
+- profile-backed, explicitly unmodified production-capacity estimates;
+- recipe, entity-category, bounds, schedule, and book summaries;
+- diagnostics for invalid entities/directions, duplicate IDs, exact-center
+  overlaps, dangling connections, profile mismatch, pole coverage, and open
+  inserter endpoints;
+- bounded input, decoded-size, nesting, and value-count safety limits;
+- invalid blueprint input preserves the last successful analysis;
 - natural-language product and production-rate extraction;
 - items/second to items/minute conversion;
 - one-full-belt requests using the explicitly selected belt tier;
@@ -41,10 +55,11 @@ users should not need to discover stacked implementation branches.
 - direct user constraints always overriding saved defaults;
 - deterministic plan explanations and calculation IDs;
 - the complete Phase 2 recipe, module, beacon, fuel, power, and belt engine;
-- 33 automated calculation, input-boundary, conversation, and data tests.
+- 57 automated blueprint, calculation, input-boundary, conversation, and data
+  tests.
 
-See [Phase 3 conversation design](docs/PHASE_3_CONVERSATION.md) for the intent
-schema, parsing boundary, evidence rules, preferences, and limitations.
+See [Phase 4 blueprint design](docs/PHASE_4_BLUEPRINTS.md) for codec contracts,
+analysis evidence, diagnostics, security limits, and explicit boundaries.
 
 ## Oversized-input repair
 
@@ -93,23 +108,21 @@ npm test
 npm run dev
 ```
 
-## Phase 3 acceptance test
+## Phase 4 acceptance test
 
 The complete checklist and exact expected results are in
-[Phase 3 testing](docs/TESTING_PHASE_3.md). The short version is:
+[Phase 4 testing](docs/TESTING_PHASE_4.md). The short version is:
 
-1. Enter `1000000001`, `0`, `-1`, blank text, and malformed text in Items /
-   minute. The planner must remain visible with the last valid plan.
-2. Ask: `I need 60 engines per minute with red belts and no margin`.
-3. Confirm a 60/min engine plan, red belt, 14 engine assemblers, 540 iron
-   ore/min, and 30.24 coal/min.
-4. Ask for `15 green circuits per second` and confirm conversion to 900/min.
-5. Ask for unspecified `circuits` and confirm the Companion asks which circuit
-   rather than changing the plan.
-6. Save current settings as player defaults, use them in a new request, then
-   override them explicitly and clear them.
-7. Refresh, load, and delete a saved production plan.
-8. Run `npm test`; all 33 tests must pass.
+1. Open **Blueprint Analyzer** and load the safe fixture.
+2. Confirm 1 blueprint, 6 entities, 2 tiles, 1 wire edge, and a passed semantic
+   round trip.
+3. Confirm the bill includes 2 belts, 2 poles, 2 speed modules, and 2 concrete.
+4. Confirm the circuit assembler reports 90/min unmodified capacity.
+5. Copy the round-trip string and import it into Factorio.
+6. Paste malformed values and confirm the last report remains visible.
+7. Test one of your own blueprint strings and retain it locally; do not commit
+   private blueprint libraries to the repository.
+8. Run `npm test`; all 57 tests must pass.
 
 ## Deterministic Phase 2 engine retained
 
@@ -210,8 +223,13 @@ Wiki documentation for [transport-belt throughput](https://wiki.factorio.com/Tra
 [beacon transmission](https://wiki.factorio.com/Beacon), and
 [efficiency's 20% power floor](https://wiki.factorio.com/Efficiency_module).
 
-The conversational layer changes how requests are captured; it does not change
-or supersede these underlying Factorio facts.
+The blueprint codec follows the official
+[blueprint string format](https://wiki.factorio.com/Blueprint_string_format)
+and the Factorio runtime concepts for
+[BlueprintEntity](https://lua-api.factorio.com/latest/concepts/BlueprintEntity.html)
+and [BlueprintWire](https://lua-api.factorio.com/latest/concepts/BlueprintWire.html).
+The codec preserves data independently of whether the current analyzer
+understands each field.
 
 ## Core principles
 
@@ -253,14 +271,16 @@ Implemented-phase technical references:
 - [Phase 2 Acceptance Tests](docs/TESTING_PHASE_2.md)
 - [Phase 3 Conversation Layer](docs/PHASE_3_CONVERSATION.md)
 - [Phase 3 Acceptance Tests](docs/TESTING_PHASE_3.md)
+- [Phase 4 Blueprint Parser and Analyzer](docs/PHASE_4_BLUEPRINTS.md)
+- [Phase 4 Acceptance Tests](docs/TESTING_PHASE_4.md)
 - [Verification Record](docs/VERIFICATION.md)
 
 ## Repository layout
 
 ```text
 src/
-  components/      Planner, Companion, ratio, knowledge, and saved-plan UI
-  core/            Versioned data, calculator, input validation, parser, tests
+  components/      Planner, blueprint, Companion, ratio, knowledge, and saved UI
+  core/            Data, calculator, conversation, blueprint services, tests
   storage/         Saved-plan and editable-preference persistence
 src-tauri/         Native Tauri application shell
 docs/              Charter, requirements, architecture, phases, safety, data,
@@ -276,5 +296,5 @@ storage and are not committed.
 
 ## Safety boundary
 
-Phase 3 is read-only relative to Factorio. Future game integration must preserve
+Phase 4 is read-only relative to Factorio. Future game integration must preserve
 the explicit flow: **observe → analyze → preview → player approval**.

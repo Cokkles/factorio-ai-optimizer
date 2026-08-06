@@ -1,6 +1,6 @@
 # Windows Setup, Update, and Acceptance Testing
 
-This guide covers the current Phase 3 browser application and optional Tauri
+This guide covers the current Phase 4 browser application and optional Tauri
 desktop shell.
 
 ## Requirements
@@ -8,7 +8,7 @@ desktop shell.
 - Windows 10 or Windows 11
 - Git for Windows
 - Current Node.js LTS, including npm
-- Factorio is not required for the Phase 3 calculator tests
+- Factorio is not required for the automated tests or safe blueprint fixture
 
 Confirm tools in PowerShell:
 
@@ -91,7 +91,11 @@ npm run typecheck
 npm run build
 ```
 
-For version `0.3.0`, the expected automated result is 33 passing tests.
+For version `0.4.0`, the expected automated result is 57 passing tests.
+
+For blueprint acceptance, continue with
+[Phase 4 testing](TESTING_PHASE_4.md). Phase 3 calculator and conversation
+regression steps remain below.
 
 ## Phase 3 acceptance test
 
@@ -214,4 +218,3 @@ servers and editors using the folder before retrying.
 
 Run the browser acceptance test first. Desktop compilation additionally depends
 on Rust, MSVC C++ tools, and WebView2; verify the Tauri prerequisites separately.
-

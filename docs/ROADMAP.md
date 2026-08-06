@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current stable target — Version 0.3.0
+## Current acceptance target — Version 0.4.0
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -12,8 +12,12 @@ does not imply the entire future subsystem is finished.
 - ✅ Module, beacon, belt, fuel, and power calculations
 - ✅ Natural-language request parser and clarification
 - ✅ Saved plans and editable player defaults
-- ✅ 33 automated tests
 - ✅ Detailed project, safety, data, evaluation, and setup documentation
+- ✅ Bounded blueprint string and raw JSON codec
+- ✅ Blueprint/book/planner traversal with unknown-field preservation
+- ✅ Entity graphs, bills of materials, structural diagnostics, and semantic
+  round trips
+- ✅ 57 automated tests
 
 ## Phase status
 
@@ -23,7 +27,7 @@ does not imply the entire future subsystem is finished.
 | 1 | Source-of-truth data | Partial curated subset |
 | 2 | Deterministic calculations | Core complete; advanced logistics remain |
 | 3 | Conversational planner | Deterministic baseline complete |
-| 4 | Blueprint parser/analyzer | Next implementation phase |
+| 4 | Blueprint parser/analyzer | Core complete; acceptance pending |
 | 5 | Blueprint generator | Planned |
 | 6 | Manual screenshot analysis | Planned |
 | 7 | Companion telemetry mod | Planned |
@@ -36,9 +40,10 @@ does not imply the entire future subsystem is finished.
 
 1. Complete prototype import and installed-profile provenance.
 2. Expand deterministic tests across full imported data.
-3. Implement blueprint codec and semantic round-trip fixtures.
-4. Add blueprint entity graph, bill of materials, and structural validation.
-5. Generate and validate small blueprint families.
+3. Validate the Phase 4 codec and analyzer against player-provided blueprints.
+4. Extend blueprint analysis as installed-profile prototype data becomes
+   available.
+5. Generate and validate small blueprint families in Phase 5.
 6. Package a repeatable Windows desktop release.
 7. Add user-triggered capture and confidence-calibrated recognition.
 8. Build optional versioned telemetry.
@@ -46,10 +51,9 @@ does not imply the entire future subsystem is finished.
 10. Introduce conservative proactive alerts.
 11. Expand to whole-factory optimization and personalization.
 
-## Phase 4 next deliverable
+## Phase 4 delivered scope
 
-The next development milestone is blueprint analysis, not continuous computer
-vision. The first Phase 4 increment should:
+Version 0.4.0 delivers:
 
 - decode ordinary blueprint strings and books;
 - preserve all supported fields;
@@ -57,7 +61,16 @@ vision. The first Phase 4 increment should:
 - produce a bill of materials;
 - report recipes, power entities, belts, inserters, and obvious collisions;
 - re-encode and compare semantic equivalence;
-- include sanitized real-game fixtures and invalid-string tests.
+- include sanitized game-shaped fixtures and invalid-string tests;
+- preserve the last successful report after invalid input;
+- report explicit limits where installed prototype data or live research state
+  is required.
+
+## Next deliverable
+
+After Phase 4 acceptance, Phase 5 begins with small constrained blueprint
+generation and mandatory codec/structural validation. Prototype import remains
+a parallel accuracy prerequisite for broader mod and Space Age claims.
 
 ## Parallel work tracks
 

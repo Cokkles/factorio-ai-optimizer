@@ -18,7 +18,7 @@ flowchart TD
     B --> E
 ```
 
-## Phase 3 components
+## Implemented components through Phase 4
 
 - `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
 - `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
@@ -27,6 +27,14 @@ flowchart TD
   invalid browser edit from replacing the last valid structured request.
 - `src/core/conversation.ts`: local intent parsing, constraint precedence,
   clarification, unsupported-context handling, and final request validation.
+- `src/core/blueprint-codec.ts`: bounded exchange-string/JSON decoding, format
+  validation, zlib/base64 encoding, and semantic comparison.
+- `src/core/blueprint-analyzer.ts`: nested-container traversal, entity graphs,
+  bills of materials, profile-backed estimates, and structural diagnostics.
+- `src/core/blueprint-types.ts`: loss-preserving JSON boundary and structured
+  analysis report contracts.
+- `src/components/BlueprintAnalyzer.tsx`: local import, last-valid-result
+  recovery, reports, and round-trip export.
 - `src/components`: production, ratio, evidence, persistence, and advisor UI.
 - `src/storage/plans.ts`: SQLite in Tauri; local storage in browser preview.
 - `src/storage/preferences.ts`: editable local player defaults; direct requests
@@ -63,7 +71,8 @@ power. Those remain calculator responsibilities.
 ## Future subsystem boundaries
 
 - Prototype importer for exact game/mod records and provenance.
-- Blueprint decoder, intermediate representation, compiler, and round-trip tests.
+- Blueprint generation compiler, spatial solver, and in-game performance
+  validator; parsing and initial analysis are implemented in Phase 4.
 - Optional companion mod for approved structured telemetry.
 - Capture service for hotkeys, selected regions, OCR, and visual evidence.
 - Session model with evidence freshness, goals, research, and preferences.
@@ -190,7 +199,7 @@ configured data root; the database stores controlled references and hashes.
 ## Privacy defaults
 
 - Local persistence.
-- No account or external AI connection in Phase 3.
-- No game capture or control in Phase 3.
+- No account or external AI connection in Phase 4.
+- No game capture or control in Phase 4.
 - Local conversation parsing and preference persistence.
 - Future capture is event-driven and user-configurable, not continuous upload.

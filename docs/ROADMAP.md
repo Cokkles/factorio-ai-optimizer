@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.4.0
+## Current acceptance target — Version 0.5.0
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -17,7 +17,12 @@ does not imply the entire future subsystem is finished.
 - ✅ Blueprint/book/planner traversal with unknown-field preservation
 - ✅ Entity graphs, bills of materials, structural diagnostics, and semantic
   round trips
-- ✅ 57 automated tests
+- ✅ Deterministic generation for four bounded production layout families
+- ✅ Generated blueprint validation, material, capacity, and build-order reports
+- ✅ Extensible copper/slate desktop interface and branded application identity
+- ✅ Installed-profile manifest handshake and readiness gate
+- ✅ Repeatable Windows MSI/NSIS build workflow
+- ✅ 69 automated tests
 
 ## Phase status
 
@@ -27,8 +32,8 @@ does not imply the entire future subsystem is finished.
 | 1 | Source-of-truth data | Partial curated subset |
 | 2 | Deterministic calculations | Core complete; advanced logistics remain |
 | 3 | Conversational planner | Deterministic baseline complete |
-| 4 | Blueprint parser/analyzer | Core complete; acceptance pending |
-| 5 | Blueprint generator | Planned |
+| 4 | Blueprint parser/analyzer | Core complete; player accepted |
+| 5 | Blueprint generator | Core ready for acceptance |
 | 6 | Manual screenshot analysis | Planned |
 | 7 | Companion telemetry mod | Planned |
 | 8 | Live passive companion | Planned |
@@ -40,11 +45,11 @@ does not imply the entire future subsystem is finished.
 
 1. Complete prototype import and installed-profile provenance.
 2. Expand deterministic tests across full imported data.
-3. Validate the Phase 4 codec and analyzer against player-provided blueprints.
-4. Extend blueprint analysis as installed-profile prototype data becomes
+3. Validate Phase 5 generated layouts against in-game placement and throughput.
+4. Extend blueprint analysis and generation as installed-profile prototype data becomes
    available.
-5. Generate and validate small blueprint families in Phase 5.
-6. Package a repeatable Windows desktop release.
+5. Expand generated families after inserter, lane, and collision data is exact.
+6. Complete the Windows-native installer acceptance pass.
 7. Add user-triggered capture and confidence-calibrated recognition.
 8. Build optional versioned telemetry.
 9. Combine evidence into a recoverable live session context.
@@ -66,11 +71,19 @@ Version 0.4.0 delivers:
 - report explicit limits where installed prototype data or live research state
   is required.
 
+## Phase 5 delivered scope
+
+Version `0.5.0` generates smelting columns, iron-gear lines,
+automation-science lines, and green-circuit cells; enforces bounded machine and
+belt capacity; performs mandatory codec/structural validation; and supplies a
+repeatable Windows desktop build. Prototype import remains a parallel accuracy
+prerequisite for broader mod, Space Age, mining, loader, and mall claims.
+
 ## Next deliverable
 
-After Phase 4 acceptance, Phase 5 begins with small constrained blueprint
-generation and mandatory codec/structural validation. Prototype import remains
-a parallel accuracy prerequisite for broader mod and Space Age claims.
+After Phase 5 acceptance, Phase 6 adds user-triggered screenshot capture and
+confidence-bounded factory vision. Installer signing and full prototype import
+remain parallel release and data-completeness tracks.
 
 ## Parallel work tracks
 

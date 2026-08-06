@@ -4,29 +4,45 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.4.0 completes the first testable Phase 4 blueprint parser and
-structural analyzer while retaining the Phase 3 conversational planner. The
-Companion can locally decode ordinary Factorio 2.x blueprints, nested books,
-and planners, preserve their complete JSON, and generate an evidence-bounded
-analysis. Versioned data and deterministic services remain authoritative.
+Version 0.5.0 adds the first deterministic blueprint generator and practical
+Windows desktop build path while retaining the accepted Phase 1–4 planner,
+conversation, and blueprint-analysis foundations. The Companion can generate
+bounded production blocks, validate them through the Phase 4 analyzer, explain
+their inputs and assumptions, and export a Factorio exchange string only after
+the validation gate passes.
 
 The application does not claim to see or control Factorio. It does not send
 questions to an external language model in this phase.
 
 ## Project status
 
-**Phase 4 blueprint analysis is ready for acceptance testing.**
+**Phase 5 blueprint generation is ready for acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
-conversational request layer, blueprint analyzer, browser interface, and Tauri
-desktop shell. It does not yet generate blueprints, capture Factorio, connect
-to a companion mod, or provide proactive live alerts.
+conversational request layer, blueprint analyzer and generator, redesigned
+browser interface, and branded Tauri desktop shell. It does not yet capture
+Factorio, connect to a companion mod, or provide proactive live alerts.
 
 `main` is the authoritative tested project state;
 users should not need to discover stacked implementation branches.
 
 ## Current capabilities
 
+- deterministic smelting-column, iron-gear, automation-science, and
+  green-circuit blueprint generation;
+- recipe, machine, module, fuel, input-flow, power, belt-capacity, and
+  machine-count gates before placement;
+- Phase 4 structural analysis and semantic round-trip validation applied to
+  every generated exchange string;
+- generated bill of materials, build order, installed capacity, utilization,
+  footprint, assumptions, and deterministic generation ID;
+- last-valid-blueprint recovery for invalid rates and unsupported layouts;
+- branded copper/blue-slate interface with an explicit editable-versus-read-only
+  contract, persistent density control, navigation registry, and future feature
+  extension rail;
+- installed-profile manifest schema, deterministic environment fingerprint,
+  and normalized-profile readiness gate;
+- repeatable Windows MSI/NSIS build script and GitHub Actions workflow;
 - local Factorio exchange-string and raw JSON decoding;
 - ordinary blueprints, nested blueprint books, upgrade planners, and
   deconstruction planners;
@@ -55,11 +71,13 @@ users should not need to discover stacked implementation branches.
 - direct user constraints always overriding saved defaults;
 - deterministic plan explanations and calculation IDs;
 - the complete Phase 2 recipe, module, beacon, fuel, power, and belt engine;
-- 57 automated blueprint, calculation, input-boundary, conversation, and data
+- 69 automated generator, profile-import, blueprint, calculation,
+  input-boundary, conversation, and data
   tests.
 
-See [Phase 4 blueprint design](docs/PHASE_4_BLUEPRINTS.md) for codec contracts,
-analysis evidence, diagnostics, security limits, and explicit boundaries.
+See [Phase 5 generator design](docs/PHASE_5_GENERATOR.md) for family contracts,
+capacity semantics, validation gates, installed-profile foundation, and
+explicit boundaries.
 
 ## Oversized-input repair
 
@@ -108,21 +126,24 @@ npm test
 npm run dev
 ```
 
-## Phase 4 acceptance test
+## Phase 5 acceptance test
 
 The complete checklist and exact expected results are in
-[Phase 4 testing](docs/TESTING_PHASE_4.md). The short version is:
+[Phase 5 testing](docs/TESTING_PHASE_5.md). The short version is:
 
-1. Open **Blueprint Analyzer** and load the safe fixture.
-2. Confirm 1 blueprint, 6 entities, 2 tiles, 1 wire edge, and a passed semantic
-   round trip.
-3. Confirm the bill includes 2 belts, 2 poles, 2 speed modules, and 2 concrete.
-4. Confirm the circuit assembler reports 90/min unmodified capacity.
-5. Copy the round-trip string and import it into Factorio.
-6. Paste malformed values and confirm the last report remains visible.
-7. Test one of your own blueprint strings and retain it locally; do not commit
-   private blueprint libraries to the repository.
-8. Run `npm test`; all 57 tests must pass.
+1. Open **Blueprint Lab** and confirm copper controls are unmistakably editable
+   while blue-slate results are labeled read only.
+2. Generate a 450/min steel-furnace iron smelting column and confirm 12
+   furnaces, coal flow, 450/min capacity, and a passed validation gate.
+3. Copy the string, import it into Factorio, and confirm recipes, belts,
+   inserters, and direction.
+4. Repeat with electric furnaces and confirm poles, 2.160 MW, and no coal.
+5. Generate and import a gear line, automation science line, and 60/min green
+   circuit cell.
+6. Feed one generated string back through **Blueprint Analyzer** and confirm
+   the bill, recipes, and semantic round trip.
+7. Retest invalid and oversized input while the last valid result remains.
+8. Run `npm test`; all 69 tests must pass.
 
 ## Deterministic Phase 2 engine retained
 
@@ -158,10 +179,10 @@ npm test
 npm run tauri dev
 ```
 
-Build an installer with:
+Build a verified installer with:
 
 ```powershell
-npm run tauri build
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 ```
 
 Tauri writes Windows bundles under `src-tauri\target\release\bundle`.
@@ -273,6 +294,10 @@ Implemented-phase technical references:
 - [Phase 3 Acceptance Tests](docs/TESTING_PHASE_3.md)
 - [Phase 4 Blueprint Parser and Analyzer](docs/PHASE_4_BLUEPRINTS.md)
 - [Phase 4 Acceptance Tests](docs/TESTING_PHASE_4.md)
+- [Phase 5 Blueprint Generator](docs/PHASE_5_GENERATOR.md)
+- [Phase 5 Acceptance Tests](docs/TESTING_PHASE_5.md)
+- [Interface Design System](docs/DESIGN_SYSTEM.md)
+- [Windows Desktop Preview](docs/WINDOWS_DESKTOP.md)
 - [Verification Record](docs/VERIFICATION.md)
 
 ## Repository layout

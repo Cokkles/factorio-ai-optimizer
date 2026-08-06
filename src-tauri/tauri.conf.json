@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Factorio AI Optimizer",
-  "version": "0.4.0",
+  "productName": "Factorio AI Companion",
+  "version": "0.5.0",
   "identifier": "com.cokkles.factorio-ai-optimizer",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "Factorio AI Optimizer",
-        "width": 1500,
-        "height": 930,
+        "title": "Factorio AI Companion",
+        "width": 1640,
+        "height": 980,
         "minWidth": 1180,
         "minHeight": 720,
         "resizable": true
@@ -24,6 +24,13 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "shortDescription": "A local-first Factorio production companion"
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "A local-first Factorio planning and blueprint companion",
+    "longDescription": "Generate, analyze, and explain Factorio production plans and bounded blueprints without controlling the game."
   }
 }

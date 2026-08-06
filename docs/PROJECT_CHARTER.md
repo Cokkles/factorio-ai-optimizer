@@ -62,7 +62,8 @@ mobile clients are not MVP requirements.
 
 ## Current release boundary
 
-Version `0.4.0` adds the Phase 4 blueprint-analysis foundation:
+Version `0.5.0` includes the accepted Phase 4 analyzer and adds the Phase 5
+blueprint-generation and desktop foundation:
 
 - curated Factorio 2.0 base and initial Space Age data profiles;
 - deterministic dependency, machine, module, beacon, belt, fuel, and power
@@ -71,10 +72,13 @@ Version `0.4.0` adds the Phase 4 blueprint-analysis foundation:
 - browser and Tauri desktop shells;
 - local saved plans and player defaults;
 - local blueprint and book/planner decoding, analysis, and round trips;
-- 57 automated tests.
+- four deterministic generated-layout families with mandatory validation;
+- a branded extensible desktop interface and Windows build workflow;
+- an installed-profile manifest and readiness handshake;
+- 69 automated tests.
 
-Blueprint generation, complete prototype import, screenshots, telemetry,
-model-backed reasoning, and live alerts are not yet implemented.
+Broader arbitrary blueprint generation, complete prototype import, screenshots,
+telemetry, model-backed reasoning, and live alerts are not yet implemented.
 
 ## Success criteria
 

@@ -145,10 +145,10 @@ basic structural defects without guessing unsupported behavior.
 
 ### Current status
 
-Core complete in version `0.4.0`: bounded codec, nested containers, unknown-field
-preservation, semantic round trips, graphs, bills of materials, selected-profile
-estimates, and conservative structural diagnostics. Player acceptance and
-real-game round-trip testing are pending. Complete prototype collision masks,
+Core complete and player-accepted in version `0.4.0`: bounded codec, nested
+containers, unknown-field preservation, semantic round trips, graphs, bills of
+materials, selected-profile estimates, conservative structural diagnostics,
+and a successful real-game player blueprint round trip. Complete prototype collision masks,
 research state, mod compatibility, and full transport/fluid/train simulation
 remain dependent on the source-of-truth importer and later analysis work.
 
@@ -184,6 +184,16 @@ tested.
 
 Generated strings import successfully, contain no invalid overlaps, use only
 allowed technology, and meet stated throughput in a documented fixture.
+
+### Current status
+
+Core ready for acceptance in version `0.5.0`: deterministic smelting, gear,
+automation-science, and green-circuit families; one-belt and 64-machine bounds;
+recipe/module/fuel/power calculations; Phase 4 round-trip and structural gates;
+bills of materials; build order; last-valid recovery; branded desktop shell;
+and repeatable Windows packaging. Mining, belt loaders, mall sections, full
+installed prototypes, inserter-capacity simulation, and wider spatial solving
+remain planned extensions.
 
 ## Phase 6 — Manual screenshot analysis
 

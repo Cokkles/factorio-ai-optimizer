@@ -4,6 +4,9 @@ import { defaultRequest, profiles } from "./core/data.ts";
 import type { PlanRequest, PlayerPreferences, SavedPlanSummary } from "./core/types.ts";
 import { CompanionPanel } from "./components/CompanionPanel.tsx";
 import { BlueprintAnalyzer } from "./components/BlueprintAnalyzer.tsx";
+import { BlueprintGenerator } from "./components/BlueprintGenerator.tsx";
+import { CompanionStatusRail } from "./components/CompanionStatusRail.tsx";
+import { ContextBar, type InterfaceDensity } from "./components/ContextBar.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Planner } from "./components/Planner.tsx";
 import { RatioLab } from "./components/RatioLab.tsx";
@@ -41,6 +44,7 @@ export default function App() {
   const [savedPlans, setSavedPlans] = useState<SavedPlanSummary[]>([]);
   const [preferences, setPreferences] = useState<PlayerPreferences>(() => loadPlayerPreferences());
   const [operationError, setOperationError] = useState("");
+  const [density, setDensity] = useState<InterfaceDensity>(() => localStorage.getItem("factorio-ai-optimizer.interface-density.v1") === "compact" ? "compact" : "comfortable");
   const lastValidPlan = useRef(calculatePlan(defaultRequest));
 
   useEffect(() => { listSavedPlans().then(setSavedPlans).catch((reason) => setOperationError(String(reason))); }, []);
@@ -63,7 +67,17 @@ export default function App() {
   }
   async function handleDelete(id: string) { await deletePlan(id); setSavedPlans(await listSavedPlans()); }
   function handlePreferences(next: PlayerPreferences) { setPreferences(savePlayerPreferences(next)); }
+  function handleDensity(next: InterfaceDensity) { localStorage.setItem("factorio-ai-optimizer.interface-density.v1", next); setDensity(next); }
 
   const visibleError = operationError || planState.error;
-  return <div className={`app-shell ${view !== "planner" ? "without-companion" : ""}`}><Sidebar active={view} onChange={setView} /><main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>{view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}</div>;
+  const hasRightRail = view === "planner" || view === "generator";
+  return <div className={`app-shell density-${density} ${!hasRightRail ? "without-companion" : ""}`}>
+    <Sidebar active={view} onChange={setView} />
+    <div className="content-column">
+      <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "generator" && <BlueprintGenerator initialProfileId={request.profileId} onProfileChange={(profileId) => changeRequest({ ...request, profileId })} />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+    </div>
+    {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
+    {view === "generator" && <CompanionStatusRail />}
+  </div>;
 }

@@ -14,11 +14,11 @@ flowchart TD
     C --> E[Evidence-backed answer]
     V[Future vision and telemetry] --> S[Session state]
     S --> R
-    C --> B[Future blueprint validator]
+    C --> B[Blueprint generator and validator]
     B --> E
 ```
 
-## Implemented components through Phase 4
+## Implemented components through Phase 5
 
 - `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
 - `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
@@ -31,10 +31,18 @@ flowchart TD
   validation, zlib/base64 encoding, and semantic comparison.
 - `src/core/blueprint-analyzer.ts`: nested-container traversal, entity graphs,
   bills of materials, profile-backed estimates, and structural diagnostics.
+- `src/core/blueprint-generator.ts`: bounded family registry, capacity and flow
+  calculations, deterministic placement, encoding, and validation gate.
+- `src/core/profile-import.ts`: installed-environment manifest, normalized
+  profile readiness gate, and deterministic fingerprint.
 - `src/core/blueprint-types.ts`: loss-preserving JSON boundary and structured
   analysis report contracts.
 - `src/components/BlueprintAnalyzer.tsx`: local import, last-valid-result
   recovery, reports, and round-trip export.
+- `src/components/BlueprintGenerator.tsx`: editable constraints, read-only
+  results, topology preview, clipboard export, and last-valid recovery.
+- `src/components/ContextBar.tsx` and `CompanionStatusRail.tsx`: persistent
+  profile/freshness/density context and future integration slots.
 - `src/components`: production, ratio, evidence, persistence, and advisor UI.
 - `src/storage/plans.ts`: SQLite in Tauri; local storage in browser preview.
 - `src/storage/preferences.ts`: editable local player defaults; direct requests
@@ -71,8 +79,8 @@ power. Those remain calculator responsibilities.
 ## Future subsystem boundaries
 
 - Prototype importer for exact game/mod records and provenance.
-- Blueprint generation compiler, spatial solver, and in-game performance
-  validator; parsing and initial analysis are implemented in Phase 4.
+- Broader blueprint spatial solver, lane/inserter simulation, and in-game
+  performance corpus; the bounded compiler and validator are implemented.
 - Optional companion mod for approved structured telemetry.
 - Capture service for hotkeys, selected regions, OCR, and visual evidence.
 - Session model with evidence freshness, goals, research, and preferences.
@@ -199,7 +207,7 @@ configured data root; the database stores controlled references and hashes.
 ## Privacy defaults
 
 - Local persistence.
-- No account or external AI connection in Phase 4.
-- No game capture or control in Phase 4.
+- No account or external AI connection in Phase 5.
+- No game capture or control in Phase 5.
 - Local conversation parsing and preference persistence.
 - Future capture is event-driven and user-configurable, not continuous upload.

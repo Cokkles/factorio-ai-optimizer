@@ -40,8 +40,9 @@ export function Planner({ request, plan, onRequestChange, onSave }: { request: P
 
   return (
     <div className="planner-view">
-      <header className="page-header"><div><span className="eyebrow">PHASE 3 · CONVERSATIONAL PLANNER</span><h1>Factory planner</h1><p>Set controls directly or describe a production goal to the Companion. Invalid input stays visible while the last valid calculation remains on screen.</p></div><button className="save-button" disabled={Boolean(targetError || marginError || moduleError || beaconCountError || beaconModulesError)} onClick={onSave}>Save plan</button></header>
-      <section className="control-panel">
+      <header className="page-header"><div><span className="eyebrow">PRODUCTION WORKSPACE</span><h1>Factory planner</h1><p>Set controls directly or describe a production goal to the Companion. Invalid input stays visible while the last valid calculation remains on screen.</p></div><button className="save-button" disabled={Boolean(targetError || marginError || moduleError || beaconCountError || beaconModulesError)} onClick={onSave}>Save plan</button></header>
+      <div className="planner-section-banner editable-banner"><div><span>✎</span><div><strong>Editable setup</strong><small>Change any copper-outlined control below</small></div></div><em>User inputs</em></div>
+      <section className="control-panel planner-editable-controls">
         <label>Game profile<select value={request.profileId} onChange={(event) => update("profileId", event.target.value)}>{Object.values(profiles).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label>Target product<select value={request.targetItemId} onChange={(event) => update("targetItemId", event.target.value)}>{products.map((item) => <option value={item.itemId} key={item.itemId}>{item.itemName}</option>)}</select></label>
         <label className={targetError ? "invalid-field" : ""}>Items / minute<input type="text" inputMode="decimal" value={targetDraft} aria-invalid={Boolean(targetError)} onChange={(event) => { const raw = event.target.value; setTargetDraft(raw); commitNumber(raw, "targetRatePerMinute", "Target rate", 0, MAX_TARGET_RATE_PER_MINUTE); }} />{targetError && <small className="field-error">{targetError}</small>}</label>
@@ -56,6 +57,7 @@ export function Planner({ request, plan, onRequestChange, onSave }: { request: P
         <label className={beaconModulesError ? "invalid-field" : ""}>Modules / beacon<input type="text" inputMode="numeric" value={beaconModulesDraft} disabled={request.beaconModuleId === "none"} aria-invalid={Boolean(beaconModulesError)} onChange={(event) => { const raw = event.target.value; setBeaconModulesDraft(raw); commitNumber(raw, "beaconModulesPerBeacon", "Modules per beacon", 1, 2, true); }} />{beaconModulesError && <small className="field-error">{beaconModulesError}</small>}</label>
       </section>
 
+      <div className="planner-section-banner calculated-banner"><div><span>▣</span><div><strong>Calculated results</strong><small>Updates automatically from the setup above</small></div></div><em>Read only</em></div>
       <section className="metric-grid">
         <article><span>Planned output</span><strong>{number(plan.plannedRatePerMinute)} / min</strong><small>Includes {number(request.surplusPercent)}% margin</small></article>
         <article><span>Production machines</span><strong>{plan.totalMachines}</strong><small>{plan.nodes.length} recipe stages</small></article>

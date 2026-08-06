@@ -1,6 +1,6 @@
 # Windows Setup, Update, and Acceptance Testing
 
-This guide covers the current Phase 4 browser application and optional Tauri
+This guide covers the current Phase 5 browser application and Tauri
 desktop shell.
 
 ## Requirements
@@ -71,10 +71,10 @@ Then run:
 npm run tauri dev
 ```
 
-Build an installer:
+Build a verified installer:
 
 ```powershell
-npm run tauri build
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 ```
 
 Bundles are written under:
@@ -91,10 +91,10 @@ npm run typecheck
 npm run build
 ```
 
-For version `0.4.0`, the expected automated result is 57 passing tests.
+For version `0.5.0`, the expected automated result is 69 passing tests.
 
-For blueprint acceptance, continue with
-[Phase 4 testing](TESTING_PHASE_4.md). Phase 3 calculator and conversation
+For blueprint generation acceptance, continue with
+[Phase 5 testing](TESTING_PHASE_5.md). Phase 4 analysis and Phase 3 calculator/conversation
 regression steps remain below.
 
 ## Phase 3 acceptance test

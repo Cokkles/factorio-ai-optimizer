@@ -67,7 +67,7 @@ Detect request/change locally
 
 ## External AI boundary
 
-External model use is optional and not present in version `0.3.0`. When added:
+External model use is optional and not present in version `0.4.0`. When added:
 
 - the UI identifies the provider and evidence being submitted;
 - complete sessions are not uploaded by default;
@@ -108,4 +108,3 @@ Every new integration must answer:
 6. Are failure, stale-data, and permission-denied behaviors documented?
 
 An unsafe answer blocks implementation until the design is changed.
-

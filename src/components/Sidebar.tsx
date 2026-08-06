@@ -1,7 +1,8 @@
-export type ViewId = "planner" | "ratios" | "saved" | "knowledge";
+export type ViewId = "planner" | "blueprints" | "ratios" | "saved" | "knowledge";
 
 const entries: Array<{ id: ViewId; icon: string; label: string; detail: string }> = [
   { id: "planner", icon: "⌬", label: "Production Planner", detail: "Full dependency chain" },
+  { id: "blueprints", icon: "◇", label: "Blueprint Analyzer", detail: "Decode and inspect" },
   { id: "ratios", icon: "⇄", label: "Ratio Lab", detail: "Drills, belts, furnaces" },
   { id: "saved", icon: "▣", label: "Saved Plans", detail: "Local project library" },
   { id: "knowledge", icon: "?", label: "Knowledge", detail: "Scope and evidence" }
@@ -18,7 +19,7 @@ export function Sidebar({ active, onChange }: { active: ViewId; onChange: (view:
           </button>
         ))}
       </nav>
-      <div className="roadmap-card"><span className="eyebrow">ROADMAP</span><strong>Phase 3 · Conversational planner</strong><div className="progress-track"><span /></div><small>Natural-language goals now route into the deterministic calculation engine.</small></div>
+      <div className="roadmap-card"><span className="eyebrow">ROADMAP</span><strong>Phase 4 · Blueprint analysis</strong><div className="progress-track"><span /></div><small>Local blueprint decoding, structural reports, and semantic round trips.</small></div>
       <div className="sidebar-footer"><span className="status-dot" /><div><strong>Local-first</strong><small>No game control enabled</small></div></div>
     </aside>
   );

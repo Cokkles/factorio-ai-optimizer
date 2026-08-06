@@ -143,6 +143,15 @@ A valid imported blueprint round-trips without semantic loss, produces an
 accurate bill of materials, explains its production purpose, and identifies
 basic structural defects without guessing unsupported behavior.
 
+### Current status
+
+Core complete in version `0.4.0`: bounded codec, nested containers, unknown-field
+preservation, semantic round trips, graphs, bills of materials, selected-profile
+estimates, and conservative structural diagnostics. Player acceptance and
+real-game round-trip testing are pending. Complete prototype collision masks,
+research state, mod compatibility, and full transport/fluid/train simulation
+remain dependent on the source-of-truth importer and later analysis work.
+
 ## Phase 5 — Blueprint generator
 
 ### Purpose
@@ -321,4 +330,3 @@ preference as objective mechanical truth.
 Every phase participates in the dispute system. Confirmed corrections preserve
 the original result, rerun with recorded versions, show the delta, and become a
 regression or evaluation fixture where appropriate.
-

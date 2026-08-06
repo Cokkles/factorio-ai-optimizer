@@ -3,6 +3,7 @@ import { calculatePlan, MAX_TARGET_RATE_PER_MINUTE } from "./core/calculator.ts"
 import { defaultRequest, profiles } from "./core/data.ts";
 import type { PlanRequest, PlayerPreferences, SavedPlanSummary } from "./core/types.ts";
 import { CompanionPanel } from "./components/CompanionPanel.tsx";
+import { BlueprintAnalyzer } from "./components/BlueprintAnalyzer.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Planner } from "./components/Planner.tsx";
 import { RatioLab } from "./components/RatioLab.tsx";
@@ -64,5 +65,5 @@ export default function App() {
   function handlePreferences(next: PlayerPreferences) { setPreferences(savePlayerPreferences(next)); }
 
   const visibleError = operationError || planState.error;
-  return <div className="app-shell"><Sidebar active={view} onChange={setView} /><main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>{view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}</div>;
+  return <div className={`app-shell ${view !== "planner" ? "without-companion" : ""}`}><Sidebar active={view} onChange={setView} /><main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>{view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}</div>;
 }

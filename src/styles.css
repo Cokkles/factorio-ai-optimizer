@@ -20,6 +20,7 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .45; }
 .app-shell { min-height: 100vh; display: grid; grid-template-columns: 245px minmax(650px, 1fr) 310px; }
+.app-shell.without-companion { grid-template-columns: 245px minmax(650px, 1fr); }
 .sidebar { position: sticky; top: 0; height: 100vh; padding: 26px 18px 20px; display: flex; flex-direction: column; background: #141815; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 28px; }
 .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; color: #181109; background: var(--orange); font-weight: 1000; font-size: 1.4rem; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); }
@@ -151,4 +152,41 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
 .prose h2 { margin: 7px 0; }
 .error-banner { margin-bottom: 16px; padding: 11px; color: #ffbbb5; border-left: 3px solid var(--red); background: rgba(239,112,101,.1); }
 .power-note { margin: 14px 0 0; color: var(--yellow); font-size: .7rem; }
+.blueprint-import-card { display: grid; gap: 15px; }
+.blueprint-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.secondary-button { border: 1px solid var(--line); padding: 10px 14px; color: #d9dedb; background: transparent; font-weight: 800; }
+.secondary-button:hover { border-color: var(--yellow); color: white; }
+.inline-error { display: grid; gap: 4px; padding: 12px; color: #ffbbb5; border-left: 3px solid var(--red); background: rgba(239,112,101,.1); }
+.inline-error strong, .inline-error span, .inline-error small { display: block; }
+.inline-error span { font-size: .75rem; }
+.inline-error small { color: #b98d89; font-size: .64rem; }
+.blueprint-result-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.blueprint-result-heading h2 { margin: 5px 0; font-size: 1.45rem; }
+.blueprint-result-heading p { margin: 0; color: var(--muted); line-height: 1.5; }
+.roundtrip-badge { min-width: 230px; padding: 12px; border: 1px solid var(--line); }
+.roundtrip-badge.pass { border-left: 3px solid var(--green); }
+.roundtrip-badge.fail { border-left: 3px solid var(--red); }
+.roundtrip-badge strong, .roundtrip-badge small { display: block; }
+.roundtrip-badge strong { font-size: .75rem; }
+.roundtrip-badge small { margin-top: 5px; color: var(--muted); font-size: .62rem; }
+.blueprint-two-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.blueprint-stat-list, .production-estimate-list { margin: 0; padding: 0; list-style: none; }
+.blueprint-stat-list li { display: flex; justify-content: space-between; gap: 15px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.blueprint-stat-list span { color: var(--muted); font-size: .7rem; text-transform: capitalize; }
+.blueprint-stat-list strong { color: var(--yellow); font-size: .75rem; }
+.production-estimate-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 15px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.production-estimate-list strong { color: var(--yellow); font-size: .76rem; }
+.production-estimate-list span { color: var(--muted); font-size: .68rem; }
+.production-estimate-list small { grid-column: 1 / -1; color: #748077; font-size: .62rem; }
+.muted-copy { color: var(--muted); font-size: .72rem; line-height: 1.5; }
+.diagnostic-list { display: grid; gap: 8px; }
+.diagnostic-list article { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 11px; border: 1px solid var(--line); background: var(--panel-light); }
+.diagnostic-list article > span { align-self: start; padding: 4px; font-size: .56rem; font-weight: 1000; text-align: center; text-transform: uppercase; }
+.diagnostic-list article.error > span { color: #ffd1cd; background: rgba(239,112,101,.28); }
+.diagnostic-list article.warning > span { color: #fff0bd; background: rgba(244,195,79,.2); }
+.diagnostic-list article.info > span { color: #c7efd5; background: rgba(102,201,138,.18); }
+.diagnostic-list strong { font-size: .72rem; }
+.diagnostic-list p { margin: 4px 0; color: #cbd1cd; font-size: .7rem; line-height: 1.45; }
+.diagnostic-list small { color: #748077; font-size: .6rem; }
+.blueprint-export { min-height: 76px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .65rem; }
 @media (max-width: 1350px) { .app-shell { grid-template-columns: 220px minmax(650px, 1fr); } .companion-panel { position: relative; grid-column: 2; height: auto; border-top: 1px solid var(--line); border-left: 0; } }

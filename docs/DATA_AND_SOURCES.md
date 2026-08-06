@@ -82,7 +82,7 @@ practical. Unsupported semantics are warnings, not discarded facts.
 
 ## Current curated boundary
 
-Version `0.3.0` uses hand-curated TypeScript records for common Factorio 2.0
+Version `0.4.0` uses hand-curated TypeScript records for common Factorio 2.0
 Nauvis chains and an initial Space Age turbo-belt profile. It intentionally does
 not claim complete coverage of:
 
@@ -125,4 +125,3 @@ the prototype importer.
 The project stores structured facts, citations, compatible metadata, original
 schemas, and small test fixtures. It does not mirror entire copyrighted guides,
 videos, wiki dumps, or paid blueprint collections without permission.
-

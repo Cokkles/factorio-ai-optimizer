@@ -62,7 +62,7 @@ mobile clients are not MVP requirements.
 
 ## Current release boundary
 
-Version `0.3.0` completes the tested Phase 3 foundation:
+Version `0.4.0` adds the Phase 4 blueprint-analysis foundation:
 
 - curated Factorio 2.0 base and initial Space Age data profiles;
 - deterministic dependency, machine, module, beacon, belt, fuel, and power
@@ -70,10 +70,11 @@ Version `0.3.0` completes the tested Phase 3 foundation:
 - local natural-language request parsing and clarification;
 - browser and Tauri desktop shells;
 - local saved plans and player defaults;
-- 33 automated tests.
+- local blueprint and book/planner decoding, analysis, and round trips;
+- 57 automated tests.
 
-Blueprint parsing, complete prototype import, screenshots, telemetry, model-backed
-reasoning, and live alerts are not yet implemented.
+Blueprint generation, complete prototype import, screenshots, telemetry,
+model-backed reasoning, and live alerts are not yet implemented.
 
 ## Success criteria
 
@@ -104,4 +105,3 @@ blueprints, monitor the result, and verify the expected improvement.
   Record before dependent implementation expands.
 - Every completed phase has code, tests, documentation, and a user acceptance
   checklist.
-

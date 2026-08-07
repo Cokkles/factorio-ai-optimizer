@@ -18,7 +18,7 @@ flowchart TD
     B --> E
 ```
 
-## Implemented components through Phase 5
+## Implemented components through Phase 6
 
 - `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
 - `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
@@ -35,6 +35,9 @@ flowchart TD
   calculations, deterministic placement, encoding, and validation gate.
 - `src/core/profile-import.ts`: installed-environment manifest, normalized
   profile readiness gate, and deterministic fingerprint.
+- `src/core/vision.ts`: source-coordinate mapping, bounded pixel analysis,
+  spatial change signatures, OCR preprocessing, supported tooltip recognition,
+  calibration, confidence, and explicit unknown-state rules.
 - `src/core/blueprint-types.ts`: loss-preserving JSON boundary and structured
   analysis report contracts.
 - `src/components/BlueprintAnalyzer.tsx`: local import, last-valid-result
@@ -47,6 +50,8 @@ flowchart TD
 - `src/storage/plans.ts`: SQLite in Tauri; local storage in browser preview.
 - `src/storage/preferences.ts`: editable local player defaults; direct requests
   always take precedence.
+- `src/storage/vision.ts`: observation metadata in local storage and exact
+  retained evidence crops in local IndexedDB, with bounded retention and clear.
 - `src-tauri`: minimal native shell and database permission boundary.
 
 ## Conversational pipeline
@@ -207,7 +212,11 @@ configured data root; the database stores controlled references and hashes.
 ## Privacy defaults
 
 - Local persistence.
-- No account or external AI connection in Phase 5.
-- No game capture or control in Phase 5.
+- No account or external AI connection in Phase 6.
+- Game imagery enters only through explicit manual capture or file import; no
+  continuous recording or game control exists in Phase 6.
+- Only the exact analyzed crop is retained for observation history and OCR; the
+  full source frame is not added to history. Clearing evidence removes both
+  metadata and retained crops.
 - Local conversation parsing and preference persistence.
 - Future capture is event-driven and user-configurable, not continuous upload.

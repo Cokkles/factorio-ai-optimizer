@@ -5,6 +5,7 @@ import type { PlanRequest, PlayerPreferences, SavedPlanSummary } from "./core/ty
 import { CompanionPanel } from "./components/CompanionPanel.tsx";
 import { BlueprintAnalyzer } from "./components/BlueprintAnalyzer.tsx";
 import { BlueprintGenerator } from "./components/BlueprintGenerator.tsx";
+import { FactoryVision } from "./components/FactoryVision.tsx";
 import { CompanionStatusRail } from "./components/CompanionStatusRail.tsx";
 import { ContextBar, type InterfaceDensity } from "./components/ContextBar.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
@@ -75,7 +76,7 @@ export default function App() {
     <Sidebar active={view} onChange={setView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "generator" && <BlueprintGenerator initialProfileId={request.profileId} onProfileChange={(profileId) => changeRequest({ ...request, profileId })} />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "generator" && <BlueprintGenerator initialProfileId={request.profileId} onProfileChange={(profileId) => changeRequest({ ...request, profileId })} />}{view === "vision" && <FactoryVision />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
     {view === "generator" && <CompanionStatusRail />}

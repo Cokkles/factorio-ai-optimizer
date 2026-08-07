@@ -10,7 +10,20 @@ npm run typecheck
 npm run build
 ```
 
-Version 0.5.0 has 69 automated tests. Phase 5 adds coverage for:
+Version 0.6.0 has 81 automated tests. Phase 6 adds coverage for:
+
+- bounded industrial-screen classification without exact-entity overclaiming;
+- incomplete-region rejection;
+- current, recent, and stale observation boundaries;
+- source-resolution crop-coordinate mapping;
+- comparable-source/crop gating and spatial change signatures;
+- OCR enlargement, contrast normalization, and dark-tooltip inversion;
+- supported Factorio tooltip entity/status interpretation;
+- declared capture/UI-scale/world-zoom calibration;
+- evaluation-fixture schema, provenance, explicit-unknown expectations, and
+  bundled offline OCR asset presence.
+
+Phase 5 coverage remains in place for:
 
 - deterministic generation IDs and exchange strings;
 - steel/electric smelting capacity, fuel, power, and pole coverage;
@@ -61,7 +74,8 @@ Retained calculator/conversation coverage includes:
 
 ## Manual browser smoke test
 
-Use [`TESTING_PHASE_5.md`](TESTING_PHASE_5.md) for generated-blueprint acceptance,
+Use [`TESTING_PHASE_6.md`](TESTING_PHASE_6.md) for manual-vision acceptance,
+[`TESTING_PHASE_5.md`](TESTING_PHASE_5.md) for generated-blueprint regression,
 [`TESTING_PHASE_4.md`](TESTING_PHASE_4.md) for analyzer regression, and
 [`TESTING_PHASE_3.md`](TESTING_PHASE_3.md) for the retained conversational and
 oversized-input regressions.
@@ -74,9 +88,15 @@ Start the local server:
 npm run dev
 ```
 
-Verify that the root document responds, the Phase 5 interface renders, and the
-browser console contains no uncaught error during invalid-blueprint recovery,
-round-trip export, oversized planner input, and basic conversation tests.
+Verify that the root document and bundled OCR assets respond, Factory Vision
+renders, and the browser console contains no uncaught error during file import,
+crop analysis, history restore, OCR, invalid-blueprint recovery, round-trip
+export, oversized planner input, and basic conversation tests.
+
+The Phase 6 preparation pass additionally recovered the synthetic tooltip text
+`Assembling machine 2`, `Status: Working`, and `Recipe` using Tesseract with the
+bundled local English model. This proves the packaged model is readable; it does
+not replace real Factorio/Windows OCR acceptance.
 
 ## Native verification
 
@@ -88,7 +108,10 @@ On Windows with the official Tauri prerequisites:
 4. Save, apply, override, and clear player defaults.
 5. Run `npm run tauri build`.
 6. Generate and copy a Phase 5 blueprint inside the desktop shell.
-7. Install the bundle and repeat the abbreviated smoke test.
+7. Complete the Phase 6 native picker, high-resolution crop, calibration,
+   retained-history, and offline-OCR matrix.
+8. Install the release bundle, confirm no blank console remains, and repeat the
+   abbreviated smoke test after restarting the app.
 
 The Linux preparation environment does not have the Windows native toolchain.
 A successful web build does not substitute for Windows-native verification.

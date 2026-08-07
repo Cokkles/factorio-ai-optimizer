@@ -1,8 +1,9 @@
-export type ViewId = "planner" | "generator" | "blueprints" | "ratios" | "saved" | "knowledge";
+export type ViewId = "planner" | "generator" | "vision" | "blueprints" | "ratios" | "saved" | "knowledge";
 
 export const navigationRegistry: Array<{ id: ViewId; icon: string; label: string; detail: string; phase: number }> = [
   { id: "planner", icon: "▥", label: "Production Planner", detail: "Rates and dependency chains", phase: 3 },
   { id: "generator", icon: "▧", label: "Blueprint Lab", detail: "Generate validated layouts", phase: 5 },
+  { id: "vision", icon: "◉", label: "Factory Vision", detail: "Capture and inspect", phase: 6 },
   { id: "blueprints", icon: "◇", label: "Blueprint Analyzer", detail: "Decode and inspect", phase: 4 },
   { id: "ratios", icon: "⇄", label: "Ratio Lab", detail: "Drills, belts, furnaces", phase: 2 },
   { id: "saved", icon: "▣", label: "Saved Plans", detail: "Local project library", phase: 1 },
@@ -20,8 +21,8 @@ export function Sidebar({ active, onChange }: { active: ViewId; onChange: (view:
           </button>
         ))}
       </nav>
-      <div className="future-nav"><span>FUTURE COMPANION</span><div><b>◉</b> Factory Vision <em>P6</em></div><div><b>⌁</b> Live Session <em>P8</em></div><div><b>♟</b> Smart Alerts <em>P9</em></div></div>
-      <div className="roadmap-card"><span className="eyebrow">CURRENT BUILD</span><strong>Phase 5 · Blueprint generation</strong><div className="progress-track"><span /></div><small>Validated layouts and the first practical Windows desktop workflow.</small></div>
+      <div className="future-nav"><span>FUTURE COMPANION</span><div><b>⌁</b> Telemetry link <em>P7</em></div><div><b>⌁</b> Live Session <em>P8</em></div><div><b>♟</b> Smart Alerts <em>P9</em></div></div>
+      <div className="roadmap-card"><span className="eyebrow">CURRENT BUILD</span><strong>Phase 6 · Manual factory vision</strong><div className="progress-track"><span /></div><small>Explicit capture, bounded visual observations, and local OCR.</small></div>
       <div className="sidebar-footer"><img src="/branding/companion-emblem.png" alt="" /><span className="status-dot" /><div><strong>Companion online</strong><small>Local-first · advisory only</small></div></div>
     </aside>
   );

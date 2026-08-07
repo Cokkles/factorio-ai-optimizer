@@ -1,6 +1,6 @@
 # Windows Setup, Update, and Acceptance Testing
 
-This guide covers the current Phase 5 browser application and Tauri
+This guide covers the current Phase 6 browser application and Tauri
 desktop shell.
 
 ## Requirements
@@ -52,9 +52,9 @@ npm test
 npm run dev
 ```
 
-Saved browser plans and preferences use local browser storage and are not
-deleted by a normal Git update. Desktop SQLite data remains separate from the
-source update.
+Saved browser plans, preferences, observation metadata, and retained evidence
+crops use local browser/WebView storage and are not deleted by a normal Git
+update. Desktop SQLite plan data remains separate from the source update.
 
 ## Optional desktop application
 
@@ -91,10 +91,10 @@ npm run typecheck
 npm run build
 ```
 
-For version `0.5.0`, the expected automated result is 69 passing tests.
+For version `0.6.0`, the expected automated result is 81 passing tests.
 
-For blueprint generation acceptance, continue with
-[Phase 5 testing](TESTING_PHASE_5.md). Phase 4 analysis and Phase 3 calculator/conversation
+For manual-vision acceptance, continue with [Phase 6 testing](TESTING_PHASE_6.md).
+Phase 5 generation, Phase 4 analysis, and Phase 3 calculator/conversation
 regression steps remain below.
 
 ## Phase 3 acceptance test

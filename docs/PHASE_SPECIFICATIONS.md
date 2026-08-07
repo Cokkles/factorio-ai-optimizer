@@ -219,6 +219,18 @@ The system answers supported questions about a selected screen at calibrated
 confidence, recognizes unknown/occluded cases, and never extends the conclusion
 to off-screen factory state without other evidence.
 
+### Current status
+
+Acceptance candidate in version `0.6.0`: explicit screen/window capture, file
+fallback, source-accurate crop selection, retained evidence, spatially matched
+change detection, resolution/UI-scale/world-zoom calibration, local OCR
+preprocessing, supported Factorio tooltip entity/status recognition,
+timestamped history, confidence/freshness labels, fixture contracts, and
+insufficient-evidence recovery. Raw pixels identify only bounded structure,
+status-color, and lane-alignment cues. Exact recipes, item counts, throughput,
+belt travel direction, occluded entities, and off-screen state remain unknown
+without readable UI evidence, a blueprint, or Phase 7 telemetry.
+
 ## Phase 7 — Companion mod and telemetry
 
 ### Purpose

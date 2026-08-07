@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <rect width="2560" height="1440" fill="#4d4637"/>
+  <g fill="#8c542d" stroke="#d1894a" stroke-width="12"><rect x="320" y="390" width="420" height="420"/><rect x="830" y="390" width="420" height="420"/><rect x="1340" y="390" width="420" height="420"/></g>
+  <rect x="1810" y="210" width="620" height="860" rx="10" fill="#171b18" stroke="#b89155" stroke-width="8"/>
+  <g fill="#eee7d2" font-family="Arial, sans-serif"><text x="1870" y="310" font-size="54" font-weight="700">Assembling machine 2</text><text x="1870" y="420" font-size="42">Status: Working</text><text x="1870" y="500" font-size="42">Recipe</text><text x="1870" y="580" font-size="36">Visible evidence only</text></g>
+  <circle cx="1888" cy="410" r="18" fill="#54c46b"/>
+</svg>

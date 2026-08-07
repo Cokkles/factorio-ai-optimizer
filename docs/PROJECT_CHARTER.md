@@ -62,8 +62,8 @@ mobile clients are not MVP requirements.
 
 ## Current release boundary
 
-Version `0.5.0` includes the accepted Phase 4 analyzer and adds the Phase 5
-blueprint-generation and desktop foundation:
+Version `0.6.0` includes the accepted Phase 4 analyzer and Phase 5 generator,
+and adds the Phase 6 manual-vision acceptance candidate:
 
 - curated Factorio 2.0 base and initial Space Age data profiles;
 - deterministic dependency, machine, module, beacon, belt, fuel, and power
@@ -75,7 +75,9 @@ blueprint-generation and desktop foundation:
 - four deterministic generated-layout families with mandatory validation;
 - a branded extensible desktop interface and Windows build workflow;
 - an installed-profile manifest and readiness handshake;
-- 69 automated tests.
+- explicit local capture/file import, calibrated crops, retained evidence,
+  offline OCR preprocessing, and bounded tooltip recognition;
+- 81 automated tests.
 
 Broader arbitrary blueprint generation, complete prototype import, screenshots,
 telemetry, model-backed reasoning, and live alerts are not yet implemented.

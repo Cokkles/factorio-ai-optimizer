@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "methodVersion": "phase-6.0",
+  "privacy": "Only synthetic or deliberately redacted evidence may be committed.",
+  "fixtures": [
+    {
+      "id": "synthetic-factory-lanes-1080p",
+      "file": "synthetic/factory-lanes.svg",
+      "provenance": "synthetic",
+      "capture": { "width": 1920, "height": 1080, "uiScalePercent": 100, "worldZoom": "standard" },
+      "expected": { "screenKind": "factory", "containsText": [], "mustRemainUnknown": ["belt travel direction", "recipe", "throughput"] }
+    },
+    {
+      "id": "synthetic-tooltip-1440p",
+      "file": "synthetic/tooltip.svg",
+      "provenance": "synthetic",
+      "capture": { "width": 2560, "height": 1440, "uiScalePercent": 125, "worldZoom": "close" },
+      "expected": { "screenKind": "interface", "containsText": ["Assembling machine 2", "Working"], "mustRemainUnknown": ["off-screen connection", "measured throughput"] }
+    }
+  ]
+}

@@ -4,30 +4,39 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.5.0 adds the first deterministic blueprint generator and practical
-Windows desktop build path while retaining the accepted Phase 1–4 planner,
-conversation, and blueprint-analysis foundations. The Companion can generate
-bounded production blocks, validate them through the Phase 4 analyzer, explain
-their inputs and assumptions, and export a Factorio exchange string only after
-the validation gate passes.
+Version 0.6.0 adds explicit manual factory capture and evidence-bounded visual
+observations while retaining the accepted Phase 1–5 planning and blueprint
+foundations. The Companion maps crops at source resolution, retains the exact
+analyzed evidence locally, preprocesses text for offline OCR, recognizes a
+bounded set of Factorio tooltip entity/status labels, and preserves confidence,
+freshness, calibration, and observation boundaries.
 
-The application does not claim to see or control Factorio. It does not send
-questions to an external language model in this phase.
+The application sees only the still image the player explicitly selects. It
+does not continuously record, control Factorio, infer off-screen state, or send
+captures to an external language model in this phase.
 
 ## Project status
 
-**Phase 5 blueprint generation is ready for acceptance testing.**
+**Phase 6 manual factory vision is ready for acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
-conversational request layer, blueprint analyzer and generator, redesigned
-browser interface, and branded Tauri desktop shell. It does not yet capture
-Factorio, connect to a companion mod, or provide proactive live alerts.
+conversational request layer, blueprint analyzer and generator, explicit
+factory capture, redesigned interface, and branded Tauri desktop shell. It does
+not yet connect to a telemetry mod or provide proactive live alerts.
 
 `main` is the authoritative tested project state;
 users should not need to discover stacked implementation branches.
 
 ## Current capabilities
 
+- user-triggered screen/window capture and screenshot file import;
+- source-accurate drag-selected evidence regions, conservative visual cues, and
+  local opt-in OCR with Factorio tooltip preprocessing;
+- bounded tooltip recognition for supported machines, furnaces, mining
+  entities, belts, inserters, poles, and operating/problem status labels;
+- timestamped local observation history with retained crops, confidence,
+  freshness, UI-scale/world-zoom calibration, and visible-region boundaries;
+- packaged Windows GUI launch without a persistent blank console window;
 - deterministic smelting-column, iron-gear, automation-science, and
   green-circuit blueprint generation;
 - recipe, machine, module, fuel, input-flow, power, belt-capacity, and
@@ -296,6 +305,8 @@ Implemented-phase technical references:
 - [Phase 4 Acceptance Tests](docs/TESTING_PHASE_4.md)
 - [Phase 5 Blueprint Generator](docs/PHASE_5_GENERATOR.md)
 - [Phase 5 Acceptance Tests](docs/TESTING_PHASE_5.md)
+- [Phase 6 Manual Factory Vision](docs/PHASE_6_VISION.md)
+- [Phase 6 Acceptance Tests](docs/TESTING_PHASE_6.md)
 - [Interface Design System](docs/DESIGN_SYSTEM.md)
 - [Windows Desktop Preview](docs/WINDOWS_DESKTOP.md)
 - [Verification Record](docs/VERIFICATION.md)

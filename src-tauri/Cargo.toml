@@ -1,6 +1,6 @@
 [package]
 name = "factorio-ai-optimizer"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local-first Factorio planning and blueprint companion"
 authors = ["Brian Teasley"]
 edition = "2021"

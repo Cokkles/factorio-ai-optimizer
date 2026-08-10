@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.6.0
+## Current acceptance target — Version 0.7.0
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -26,7 +26,12 @@ does not imply the entire future subsystem is finished.
 - ✅ Retained evidence crops, calibrated analysis, and spatial change gating
 - ✅ Offline OCR preprocessing and bounded Factorio tooltip recognition
 - ✅ Synthetic/redacted evaluation-corpus contract and unknown-state tests
-- ✅ 81 automated tests
+- ✅ Optional Factorio 2.0 read-only telemetry mod and explicit installer
+- ✅ Versioned local-file handshake with compatibility, size, and freshness gates
+- ✅ Exact selected-entity recipe/status/module/power/layout context
+- ✅ Bounded research, production totals, train, alert, surface, and mod-profile context
+- ✅ Vision/telemetry corroboration and conflict preservation
+- ✅ 88 automated tests
 
 ## Phase status
 
@@ -38,8 +43,8 @@ does not imply the entire future subsystem is finished.
 | 3 | Conversational planner | Deterministic baseline complete |
 | 4 | Blueprint parser/analyzer | Core complete; player accepted |
 | 5 | Blueprint generator | Core complete; player accepted |
-| 6 | Manual screenshot analysis | Acceptance candidate; Windows checks remain |
-| 7 | Companion telemetry mod | Planned |
+| 6 | Manual screenshot analysis | Core complete; player accepted |
+| 7 | Companion telemetry mod | Acceptance candidate; Windows/Factorio checks remain |
 | 8 | Live passive companion | Planned |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
@@ -49,13 +54,13 @@ does not imply the entire future subsystem is finished.
 
 1. Complete prototype import and installed-profile provenance.
 2. Expand deterministic tests across full imported data.
-3. Complete Phase 6 Windows capture, crop, OCR, and packaged-console acceptance.
+3. Complete Phase 7 Windows mod install, Factorio runtime, and reconnect acceptance.
 4. Extend blueprint analysis and generation as installed-profile prototype data becomes
    available.
 5. Expand generated families after inserter, lane, and collision data is exact.
 6. Complete installer signing and clean-machine release checks.
-7. Build optional versioned telemetry.
-8. Combine evidence into a recoverable live session context.
+7. Expand accepted telemetry into a recoverable live session context.
+8. Combine live goals, evidence, and events conservatively.
 9. Introduce conservative proactive alerts.
 10. Expand to whole-factory optimization and personalization.
 
@@ -92,11 +97,20 @@ confidence/freshness, and strict visible-region boundaries. The packaged
 Windows executable also uses the GUI subsystem so release builds do not retain
 a blank console window.
 
+## Phase 7 delivered scope
+
+Version `0.7.0` adds an optional Factorio 2.0 runtime mod, explicit packaged-app
+installer, fixed-path `script-output` transport, schema/protocol handshake,
+freshness and disconnect recovery, exact selected-entity state, bounded force
+context, active-mod fingerprinting, 30-sample in-memory retention, and
+vision/telemetry conflict preservation. The app remains fully usable without
+the mod.
+
 ## Next deliverable
 
-After Phase 6 acceptance, Phase 7 adds an optional Factorio telemetry mod and
-versioned local handshake for exact selected-entity and factory state.
-Installer signing and full prototype import remain parallel tracks.
+After Phase 7 acceptance, Phase 8 combines current goals, telemetry, manual
+vision, plans, and events into a recoverable passive live session. Installer
+signing and full prototype import remain parallel tracks.
 
 ## Parallel work tracks
 

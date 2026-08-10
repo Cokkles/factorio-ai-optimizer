@@ -1,0 +1,16 @@
+# Factorio AI Companion Telemetry Mod
+
+This optional Factorio 2.0 mod exports a bounded, read-only JSON snapshot once
+per second and whenever the selected entity changes. It uses only documented
+runtime APIs and writes to:
+
+`script-output/factorio-ai-companion/telemetry.json`
+
+It does not read process memory, create game inputs, change entities, reveal
+unexplored areas, or send network traffic. Removing the mod folder disables the
+bridge without affecting the desktop planner.
+
+The desktop app can install/update this folder on Windows through an explicit
+button. For manual installation, copy the entire
+`factorio-ai-companion-telemetry` folder into `%APPDATA%\Factorio\mods`, enable
+it in Factorio's Mods screen, and restart Factorio.

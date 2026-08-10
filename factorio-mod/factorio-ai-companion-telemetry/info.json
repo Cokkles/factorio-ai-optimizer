@@ -1,0 +1,9 @@
+{
+  "name": "factorio-ai-companion-telemetry",
+  "version": "0.7.0",
+  "title": "Factorio AI Companion Telemetry",
+  "author": "Brian Teasley",
+  "factorio_version": "2.0",
+  "dependencies": ["base >= 2.0"],
+  "description": "Read-only, local telemetry bridge for the Factorio AI Companion. Exports selected-entity and force context through Factorio's script-output directory."
+}

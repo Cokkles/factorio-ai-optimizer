@@ -10,7 +10,17 @@ npm run typecheck
 npm run build
 ```
 
-Version 0.6.0 has 81 automated tests. Phase 6 adds coverage for:
+Version 0.7.0 has 88 automated tests. Phase 7 adds coverage for:
+
+- schema/protocol handshakes and stable active-mod fingerprints;
+- corrupt, incomplete, incompatible, and oversized telemetry rejection;
+- impossible exact-state values and incomplete inserter endpoints;
+- Lua-omitted nullable field normalization without weakening required fields;
+- live, delayed, and stale telemetry boundaries; and
+- supported visual-identity extraction plus corroborated, conflict, stale, and
+  unavailable cross-evidence outcomes.
+
+Phase 6 coverage remains in place for:
 
 - bounded industrial-screen classification without exact-entity overclaiming;
 - incomplete-region rejection;
@@ -74,7 +84,8 @@ Retained calculator/conversation coverage includes:
 
 ## Manual browser smoke test
 
-Use [`TESTING_PHASE_6.md`](TESTING_PHASE_6.md) for manual-vision acceptance,
+Use [`TESTING_PHASE_7.md`](TESTING_PHASE_7.md) for telemetry acceptance,
+[`TESTING_PHASE_6.md`](TESTING_PHASE_6.md) for manual-vision regression,
 [`TESTING_PHASE_5.md`](TESTING_PHASE_5.md) for generated-blueprint regression,
 [`TESTING_PHASE_4.md`](TESTING_PHASE_4.md) for analyzer regression, and
 [`TESTING_PHASE_3.md`](TESTING_PHASE_3.md) for the retained conversational and
@@ -89,7 +100,7 @@ npm run dev
 ```
 
 Verify that the root document and bundled OCR assets respond, Factory Vision
-renders, and the browser console contains no uncaught error during file import,
+and Telemetry Link render, and the browser console contains no uncaught error during file import,
 crop analysis, history restore, OCR, invalid-blueprint recovery, round-trip
 export, oversized planner input, and basic conversation tests.
 
@@ -110,8 +121,11 @@ On Windows with the official Tauri prerequisites:
 6. Generate and copy a Phase 5 blueprint inside the desktop shell.
 7. Complete the Phase 6 native picker, high-resolution crop, calibration,
    retained-history, and offline-OCR matrix.
-8. Install the release bundle, confirm no blank console remains, and repeat the
+8. Complete the Phase 7 mod install, handshake, exact selection, stale/restart,
+   conflict, and optional-mod fallback matrix.
+9. Install the release bundle, confirm no blank console remains, and repeat the
    abbreviated smoke test after restarting the app.
 
-The Linux preparation environment does not have the Windows native toolchain.
-A successful web build does not substitute for Windows-native verification.
+The Linux preparation environment does not have the Windows native toolchain or
+Factorio runtime. A successful web build and parsed fixture do not substitute
+for Windows/Factorio acceptance.

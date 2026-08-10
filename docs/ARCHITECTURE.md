@@ -12,13 +12,13 @@ flowchart TD
     D[Versioned game data] --> C[Calculation engine]
     R --> C
     C --> E[Evidence-backed answer]
-    V[Future vision and telemetry] --> S[Session state]
+    V[Vision and telemetry evidence] --> S[Future session state]
     S --> R
     C --> B[Blueprint generator and validator]
     B --> E
 ```
 
-## Implemented components through Phase 6
+## Implemented components through Phase 7
 
 - `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
 - `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
@@ -38,6 +38,12 @@ flowchart TD
 - `src/core/vision.ts`: source-coordinate mapping, bounded pixel analysis,
   spatial change signatures, OCR preprocessing, supported tooltip recognition,
   calibration, confidence, and explicit unknown-state rules.
+- `src/core/telemetry.ts`: versioned handshake validation, size/freshness
+  boundaries, active-mod fingerprinting, and visual-evidence comparison.
+- `factorio-mod/factorio-ai-companion-telemetry`: optional Factorio 2.0 runtime
+  exporter using documented selection, force, and `script-output` APIs.
+- `src/components/TelemetryLink.tsx`: native polling, exact selected-state and
+  force-context display, disconnect recovery, bounded timeline, and conflict UI.
 - `src/core/blueprint-types.ts`: loss-preserving JSON boundary and structured
   analysis report contracts.
 - `src/components/BlueprintAnalyzer.tsx`: local import, last-valid-result
@@ -52,7 +58,8 @@ flowchart TD
   always take precedence.
 - `src/storage/vision.ts`: observation metadata in local storage and exact
   retained evidence crops in local IndexedDB, with bounded retention and clear.
-- `src-tauri`: minimal native shell and database permission boundary.
+- `src-tauri`: native shell, database boundary, fixed-path telemetry reader,
+  and explicit embedded-mod installer.
 
 ## Conversational pipeline
 
@@ -86,7 +93,8 @@ power. Those remain calculator responsibilities.
 - Prototype importer for exact game/mod records and provenance.
 - Broader blueprint spatial solver, lane/inserter simulation, and in-game
   performance corpus; the bounded compiler and validator are implemented.
-- Optional companion mod for approved structured telemetry.
+- Whole-factory telemetry graph and rolling-rate/event summaries beyond the
+  implemented selected-entity bridge.
 - Capture service for hotkeys, selected regions, OCR, and visual evidence.
 - Session model with evidence freshness, goals, research, and preferences.
 - Model-backed reasoner that emits the same validated intent schema instead of
@@ -184,7 +192,8 @@ adjudication, regression linkage, and evaluation metrics.
 ## Persistence model
 
 The current release uses browser local storage or Tauri SQLite for saved plans
-and preferences. The target local database separates:
+and preferences. Phase 7 telemetry retains only 30 samples in memory and
+Factorio overwrites one local snapshot file. The target local database separates:
 
 - data profiles and source metadata;
 - normalized plan requests and calculation results;
@@ -212,11 +221,13 @@ configured data root; the database stores controlled references and hashes.
 ## Privacy defaults
 
 - Local persistence.
-- No account or external AI connection in Phase 6.
+- No account or external AI connection in Phase 7.
 - Game imagery enters only through explicit manual capture or file import; no
   continuous recording or game control exists in Phase 6.
 - Only the exact analyzed crop is retained for observation history and OCR; the
   full source frame is not added to history. Clearing evidence removes both
   metadata and retained crops.
+- Telemetry is optional, local, bounded, and read through a fixed Factorio
+  `script-output` path; it creates no game input.
 - Local conversation parsing and preference persistence.
 - Future capture is event-driven and user-configurable, not continuous upload.

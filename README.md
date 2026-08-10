@@ -4,31 +4,42 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.6.0 adds explicit manual factory capture and evidence-bounded visual
-observations while retaining the accepted Phase 1–5 planning and blueprint
-foundations. The Companion maps crops at source resolution, retains the exact
-analyzed evidence locally, preprocesses text for offline OCR, recognizes a
-bounded set of Factorio tooltip entity/status labels, and preserves confidence,
-freshness, calibration, and observation boundaries.
+Version 0.7.0 adds an optional read-only Factorio 2.0 telemetry mod and a
+versioned local desktop bridge while retaining the accepted Phase 1–6 planning,
+blueprint, and manual-vision foundations. The Companion can now report exact
+selected-entity identity, recipe, status, modules, position, direction, power,
+and bounded force context, with freshness and visual-conflict safeguards.
 
-The application sees only the still image the player explicitly selects. It
-does not continuously record, control Factorio, infer off-screen state, or send
-captures to an external language model in this phase.
+The mod writes one bounded snapshot through Factorio's documented
+`script-output` API. The application does not continuously record, control
+Factorio, read process memory, infer unsupported off-screen state, or send
+captures/telemetry to an external language model in this phase.
 
 ## Project status
 
-**Phase 6 manual factory vision is ready for acceptance testing.**
+**Phase 7 companion telemetry is ready for Windows/Factorio acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
 conversational request layer, blueprint analyzer and generator, explicit
-factory capture, redesigned interface, and branded Tauri desktop shell. It does
-not yet connect to a telemetry mod or provide proactive live alerts.
+factory capture, optional telemetry mod, redesigned interface, and branded
+Tauri desktop shell. It does not yet construct a whole-factory live graph or
+provide proactive alerts.
 
 `main` is the authoritative tested project state;
 users should not need to discover stacked implementation branches.
 
 ## Current capabilities
 
+- optional Factorio 2.0 companion mod installed by an explicit desktop action;
+- fixed local `script-output` transport with schema/protocol compatibility,
+  size, freshness, stale-state, and reconnect handling;
+- exact selected-entity prototype, type, position, direction, footprint,
+  status, recipe, modules, power, circuit-disabled state, belt shape, and
+  inserter endpoints when the game API exposes them;
+- bounded research, production/consumption totals, train, alert, surface, and
+  active-mod profile context;
+- conservative comparison between current exact telemetry and recent supported
+  tooltip OCR, preserving disagreements for review;
 - user-triggered screen/window capture and screenshot file import;
 - source-accurate drag-selected evidence regions, conservative visual cues, and
   local opt-in OCR with Factorio tooltip preprocessing;
@@ -80,7 +91,7 @@ users should not need to discover stacked implementation branches.
 - direct user constraints always overriding saved defaults;
 - deterministic plan explanations and calculation IDs;
 - the complete Phase 2 recipe, module, beacon, fuel, power, and belt engine;
-- 69 automated generator, profile-import, blueprint, calculation,
+- 88 automated telemetry, vision, generator, profile-import, blueprint, calculation,
   input-boundary, conversation, and data
   tests.
 
@@ -135,6 +146,12 @@ npm test
 npm run dev
 ```
 
+## Phase 7 acceptance test
+
+The complete mod installation, handshake, exact entity-state, stale/restart,
+vision-conflict, and optional-mod fallback matrix is in
+[Phase 7 testing](docs/TESTING_PHASE_7.md).
+
 ## Phase 5 acceptance test
 
 The complete checklist and exact expected results are in
@@ -152,7 +169,7 @@ The complete checklist and exact expected results are in
 6. Feed one generated string back through **Blueprint Analyzer** and confirm
    the bill, recipes, and semantic round trip.
 7. Retest invalid and oversized input while the last valid result remains.
-8. Run `npm test`; all 69 tests must pass.
+8. Run `npm test`; the full version `0.7.0` suite must pass (88 tests).
 
 ## Deterministic Phase 2 engine retained
 
@@ -307,6 +324,8 @@ Implemented-phase technical references:
 - [Phase 5 Acceptance Tests](docs/TESTING_PHASE_5.md)
 - [Phase 6 Manual Factory Vision](docs/PHASE_6_VISION.md)
 - [Phase 6 Acceptance Tests](docs/TESTING_PHASE_6.md)
+- [Phase 7 Companion Telemetry](docs/PHASE_7_TELEMETRY.md)
+- [Phase 7 Acceptance Tests](docs/TESTING_PHASE_7.md)
 - [Interface Design System](docs/DESIGN_SYSTEM.md)
 - [Windows Desktop Preview](docs/WINDOWS_DESKTOP.md)
 - [Verification Record](docs/VERIFICATION.md)
@@ -315,10 +334,12 @@ Implemented-phase technical references:
 
 ```text
 src/
-  components/      Planner, blueprint, Companion, ratio, knowledge, and saved UI
-  core/            Data, calculator, conversation, blueprint services, tests
+  components/      Planner, blueprint, vision, telemetry, ratio, and saved UI
+  core/            Data, calculator, conversation, blueprint, telemetry, tests
+  integrations/    Narrow native telemetry command adapter
   storage/         Saved-plan and editable-preference persistence
 src-tauri/         Native Tauri application shell
+factorio-mod/      Optional read-only Factorio 2.0 companion telemetry mod
 docs/              Charter, requirements, architecture, phases, safety, data,
                    evaluation, setup, formulas, and acceptance testing
 ```
@@ -332,5 +353,5 @@ storage and are not committed.
 
 ## Safety boundary
 
-Phase 4 is read-only relative to Factorio. Future game integration must preserve
-the explicit flow: **observe → analyze → preview → player approval**.
+Phase 7 remains read-only relative to Factorio. Future game integration must
+preserve the explicit flow: **observe → analyze → preview → player approval**.

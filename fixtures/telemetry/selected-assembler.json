@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "factorio-ai-companion-snapshot",
+  "mod": {
+    "name": "factorio-ai-companion-telemetry",
+    "version": "0.7.0",
+    "protocolVersion": 1
+  },
+  "capabilities": [
+    "selected-entity",
+    "entity-status",
+    "entity-recipe",
+    "entity-modules",
+    "entity-electric-state",
+    "entity-circuit-disable-state",
+    "research",
+    "production-totals",
+    "trains",
+    "alerts",
+    "surfaces",
+    "profile-fingerprint"
+  ],
+  "game": {
+    "version": "2.0.66",
+    "tick": 3600,
+    "ticksPlayed": 7200,
+    "sessionId": "synthetic-player-1"
+  },
+  "profile": {
+    "mods": [
+      { "name": "base", "version": "2.0.66" },
+      { "name": "space-age", "version": "2.0.66" }
+    ]
+  },
+  "player": {
+    "index": 1,
+    "force": "player",
+    "surface": "nauvis",
+    "position": { "x": 12.5, "y": -8 },
+    "zoom": 1
+  },
+  "selected": {
+    "name": "assembling-machine-2",
+    "type": "assembling-machine",
+    "unitNumber": 42,
+    "quality": "normal",
+    "position": { "x": 10.5, "y": -6.5 },
+    "direction": 4,
+    "directionName": "east",
+    "tileWidth": 3,
+    "tileHeight": 3,
+    "status": 1,
+    "statusName": "working",
+    "recipe": { "name": "electronic-circuit", "quality": "normal" },
+    "modules": [
+      { "name": "productivity-module", "quality": "normal", "count": 2 }
+    ],
+    "energyJoules": 1000,
+    "electricNetworkId": 3,
+    "electricConnected": true,
+    "disabledByControlBehavior": false,
+    "beltShape": null,
+    "pickupPosition": null,
+    "dropPosition": null
+  },
+  "force": {
+    "research": { "name": "automation-3", "progress": 0.42 },
+    "production": {
+      "topInputs": [{ "name": "iron-plate", "count": 100 }],
+      "topOutputs": [{ "name": "electronic-circuit", "count": 80 }]
+    },
+    "trainCount": 2,
+    "alertCount": 0
+  },
+  "surfaces": [{ "index": 1, "name": "nauvis" }]
+}

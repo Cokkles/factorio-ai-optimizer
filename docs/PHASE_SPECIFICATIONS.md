@@ -291,6 +291,16 @@ loss-preserving import/export, deterministic generation handoff, live analyzer
 diagnostics, bounded entity editing, undo/redo, local recovery, and saved
 blueprint projects. Books and planners remain read-only on the canvas.
 
+### Phase 8B current status
+
+Acceptance candidate in version `0.8.1`: visible player-triggered Factorio
+capture button, fixed-path screenshot/request bridge, automatic desktop routing,
+capture/telemetry session correlation, Factory Vision retention, goals, notes,
+quiet mode, bounded retention, restart recovery, timeline, and Blueprint
+Workspace improvement handoff. Continuous capture, autonomous game control,
+voice, native global hotkeys, and proactive alerts remain outside this
+checkpoint.
+
 ## Phase 9 — Proactive bottleneck detection
 
 ### Purpose

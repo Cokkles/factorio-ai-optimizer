@@ -1,4 +1,7 @@
 local OUTPUT_PATH = "factorio-ai-companion/telemetry.json"
+local CAPTURE_REQUEST_PATH = "factorio-ai-companion/capture-request.json"
+local CAPTURE_IMAGE_PATH = "factorio-ai-companion/capture.png"
+local CAPTURE_BUTTON_NAME = "factorio-ai-companion-send-view"
 local SCHEMA_VERSION = 1
 local PROTOCOL_VERSION = 1
 local SAMPLE_TICKS = 60
@@ -170,7 +173,7 @@ local function build_snapshot(player)
     kind = "factorio-ai-companion-snapshot",
     mod = {
       name = "factorio-ai-companion-telemetry",
-      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.8.0",
+      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.8.1",
       protocolVersion = PROTOCOL_VERSION
     },
     capabilities = {
@@ -225,19 +228,78 @@ local function export_all()
   for _, player in pairs(game.connected_players) do export_for_player(player) end
 end
 
+local function ensure_capture_button(player)
+  if not player or not player.valid then return end
+  if player.gui.top[CAPTURE_BUTTON_NAME] then return end
+  player.gui.top.add({
+    type = "button",
+    name = CAPTURE_BUTTON_NAME,
+    caption = "Send to Companion",
+    tooltip = "Capture this Factorio view and send it with the current read-only telemetry snapshot to the local companion."
+  })
+end
+
+local function request_capture(player)
+  if not player or not player.valid or not player.connected then return end
+  local snapshot = build_snapshot(player)
+  helpers.write_file(OUTPUT_PATH, helpers.table_to_json(snapshot), false, player.index)
+  game.take_screenshot({
+    player = player,
+    path = CAPTURE_IMAGE_PATH,
+    show_gui = true,
+    show_entity_info = true,
+    anti_alias = true,
+    force_render = true
+  })
+  game.set_wait_for_screenshots_to_finish()
+  local selected = nil
+  if player.selected and player.selected.valid then
+    selected = {
+      name = player.selected.name,
+      type = player.selected.type,
+      position = position(player.selected.position)
+    }
+  end
+  local session_id = snapshot.game.sessionId
+  local request = {
+    schemaVersion = 1,
+    kind = "factorio-ai-companion-capture-request",
+    requestId = session_id .. "-tick-" .. game.tick,
+    mod = snapshot.mod,
+    game = { version = snapshot.game.version, tick = game.tick, sessionId = session_id },
+    player = {
+      index = player.index,
+      force = player.force.name,
+      surface = player.surface.name,
+      position = position(player.position)
+    },
+    selected = selected,
+    capture = { path = CAPTURE_IMAGE_PATH, showGui = true }
+  }
+  helpers.write_file(CAPTURE_REQUEST_PATH, helpers.table_to_json(request), false, player.index)
+  player.create_local_flying_text({ text = "Sent current view to Factorio AI Companion", create_at_cursor = true })
+end
+
 local function initialize()
   if not storage.session_id then
     storage.session_id = "save-" .. (game.default_map_gen_settings.seed or 0) .. "-" .. game.tick
   end
+  for _, player in pairs(game.players) do ensure_capture_button(player) end
   export_all()
 end
 
 script.on_init(initialize)
 script.on_configuration_changed(initialize)
 script.on_event(defines.events.on_player_joined_game, function(event)
-  export_for_player(game.get_player(event.player_index))
+  local player = game.get_player(event.player_index)
+  ensure_capture_button(player)
+  export_for_player(player)
 end)
 script.on_event(defines.events.on_selected_entity_changed, function(event)
   export_for_player(game.get_player(event.player_index))
+end)
+script.on_event(defines.events.on_gui_click, function(event)
+  if not event.element or not event.element.valid or event.element.name ~= CAPTURE_BUTTON_NAME then return end
+  request_capture(game.get_player(event.player_index))
 end)
 script.on_nth_tick(SAMPLE_TICKS, export_all)

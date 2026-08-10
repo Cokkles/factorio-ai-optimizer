@@ -6,6 +6,7 @@ import { CompanionPanel } from "./components/CompanionPanel.tsx";
 import { BlueprintWorkspace } from "./components/BlueprintWorkspace.tsx";
 import { FactoryVision } from "./components/FactoryVision.tsx";
 import { TelemetryLink } from "./components/TelemetryLink.tsx";
+import { LiveCompanion, type LiveCaptureEnvelope } from "./components/LiveCompanion.tsx";
 import { ContextBar, type InterfaceDensity } from "./components/ContextBar.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Planner } from "./components/Planner.tsx";
@@ -14,6 +15,8 @@ import { SavedPlans } from "./components/SavedPlans.tsx";
 import { Sidebar, type ViewId } from "./components/Sidebar.tsx";
 import { deletePlan, listSavedPlans, savePlan } from "./storage/plans.ts";
 import { loadPlayerPreferences, savePlayerPreferences } from "./storage/preferences.ts";
+import { parseCaptureRequest } from "./core/live-session.ts";
+import { nativeTelemetryAvailable, readNativeCaptureBundle, readNativeCaptureRequest } from "./integrations/telemetry.ts";
 
 function normalizeRequest(next: PlanRequest): PlanRequest {
   const hydrated = { ...defaultRequest, ...next };
@@ -45,9 +48,31 @@ export default function App() {
   const [preferences, setPreferences] = useState<PlayerPreferences>(() => loadPlayerPreferences());
   const [operationError, setOperationError] = useState("");
   const [density, setDensity] = useState<InterfaceDensity>(() => localStorage.getItem("factorio-ai-optimizer.interface-density.v1") === "compact" ? "compact" : "comfortable");
+  const [liveCapture, setLiveCapture] = useState<LiveCaptureEnvelope | null>(null);
+  const lastCaptureRequest = useRef("");
   const lastValidPlan = useRef(calculatePlan(defaultRequest));
 
   useEffect(() => { listSavedPlans().then(setSavedPlans).catch((reason) => setOperationError(String(reason))); }, []);
+  useEffect(() => {
+    if (!nativeTelemetryAvailable()) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const requestFile = await readNativeCaptureRequest();
+        const request = parseCaptureRequest(requestFile.requestContents);
+        if (!active || lastCaptureRequest.current === request.requestId) return;
+        const bundle = await readNativeCaptureBundle();
+        const bundledRequest = parseCaptureRequest(bundle.requestContents);
+        if (bundledRequest.requestId !== request.requestId) return;
+        lastCaptureRequest.current = request.requestId;
+        setLiveCapture({ request: bundledRequest, bundle });
+        setView("live");
+      } catch { /* No request is normal until the player presses the in-game button. */ }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 1_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
   const planState = useMemo(() => {
     try {
       const plan = calculatePlan(request);
@@ -75,7 +100,7 @@ export default function App() {
     <Sidebar active={view} onChange={setView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} />}{view === "live" && <LiveCompanion capture={liveCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
   </div>;

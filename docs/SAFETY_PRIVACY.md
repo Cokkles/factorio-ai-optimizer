@@ -67,7 +67,7 @@ Detect request/change locally
 
 ## External AI boundary
 
-External model use is optional and not present in version `0.7.0`. When added:
+External model use is optional and not present in version `0.8.1`. When added:
 
 - the UI identifies the provider and evidence being submitted;
 - complete sessions are not uploaded by default;
@@ -79,6 +79,10 @@ External model use is optional and not present in version `0.7.0`. When added:
 ## Screenshot and telemetry safeguards
 
 - Capture state must be visible and easy to pause.
+- The Phase 8 in-game button takes one screenshot only when pressed; the mod
+  does not run a continuous screenshot timer.
+- Capture requests, PNGs, and telemetry are restricted to fixed
+  `script-output/factorio-ai-companion` paths and remain local.
 - Window titles, notifications, and unrelated monitors are excluded where
   possible.
 - OCR confidence and crop boundaries are preserved.

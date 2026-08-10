@@ -134,8 +134,10 @@ flowchart TD
 ```
 
 The desktop UI orchestrates services but does not own game truth. Blueprint,
-vision, and telemetry inputs converge through a timestamped session model. The
-optimizer consumes validated calculations and current evidence, then emits a
+vision, and telemetry inputs converge through the Phase 8 timestamped session
+model. Player-triggered Factorio screenshots are accepted only when their
+versioned request and telemetry share the same save/session identity and tick.
+The optimizer consumes validated calculations and current evidence, then emits a
 recommendation with assumptions and tradeoffs.
 
 ## Target component ownership

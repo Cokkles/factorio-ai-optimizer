@@ -1,0 +1,251 @@
+import { analyzeBlueprint } from "./blueprint-analyzer.ts";
+import { encodeBlueprint } from "./blueprint-codec.ts";
+import type { BlueprintAnalysisReport, BlueprintDocument, BlueprintEntity, BlueprintPayload } from "./blueprint-types.ts";
+
+export const BLUEPRINT_WORKSPACE_SCHEMA_VERSION = 1;
+export const MAX_WORKSPACE_ENTITIES = 10_000;
+
+export interface BlueprintWorkspaceSnapshot {
+  document: BlueprintDocument;
+  profileId: string;
+  selection: number[];
+}
+
+export interface BlueprintWorkspaceHistory {
+  past: BlueprintWorkspaceSnapshot[];
+  present: BlueprintWorkspaceSnapshot;
+  future: BlueprintWorkspaceSnapshot[];
+}
+
+export interface BlueprintProjectRecord {
+  schemaVersion: typeof BLUEPRINT_WORKSPACE_SCHEMA_VERSION;
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  profileId: string;
+  document: BlueprintDocument;
+}
+
+export interface EntityPlacement {
+  name: string;
+  x: number;
+  y: number;
+  direction?: number;
+  recipe?: string;
+}
+
+export class BlueprintWorkspaceError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string) {
+    super(message);
+    this.name = "BlueprintWorkspaceError";
+    this.code = code;
+  }
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function payload(document: BlueprintDocument): BlueprintPayload {
+  if (!document.blueprint) {
+    throw new BlueprintWorkspaceError("Canvas editing currently supports one ordinary blueprint. Books and planners remain losslessly importable and analyzable, but are not mutated.", "unsupported-edit-root");
+  }
+  return document.blueprint;
+}
+
+function validCoordinate(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) <= 1_000_000;
+}
+
+function normalizeDirection(value: number | undefined): number {
+  const direction = value ?? 0;
+  if (!Number.isInteger(direction) || direction < 0 || direction > 15) {
+    throw new BlueprintWorkspaceError("Entity direction must be a whole number from 0 through 15.", "invalid-direction");
+  }
+  return direction;
+}
+
+export function createBlankBlueprint(name = "Untitled blueprint"): BlueprintDocument {
+  return {
+    blueprint: {
+      item: "blueprint",
+      label: name.trim() || "Untitled blueprint",
+      version: 562949954928640,
+      entities: []
+    }
+  };
+}
+
+export function createWorkspaceHistory(document: BlueprintDocument, profileId: string): BlueprintWorkspaceHistory {
+  return { past: [], present: { document: clone(document), profileId, selection: [] }, future: [] };
+}
+
+export function applyWorkspaceEdit(
+  history: BlueprintWorkspaceHistory,
+  edit: (snapshot: BlueprintWorkspaceSnapshot) => BlueprintWorkspaceSnapshot
+): BlueprintWorkspaceHistory {
+  const current = clone(history.present);
+  const next = edit(current);
+  return { past: [...history.past, clone(history.present)].slice(-100), present: clone(next), future: [] };
+}
+
+export function replaceWorkspaceDocument(history: BlueprintWorkspaceHistory, document: BlueprintDocument, profileId = history.present.profileId): BlueprintWorkspaceHistory {
+  return applyWorkspaceEdit(history, () => ({ document: clone(document), profileId, selection: [] }));
+}
+
+export function undoWorkspace(history: BlueprintWorkspaceHistory): BlueprintWorkspaceHistory {
+  const previous = history.past.at(-1);
+  if (!previous) return history;
+  return {
+    past: history.past.slice(0, -1),
+    present: clone(previous),
+    future: [clone(history.present), ...history.future].slice(0, 100)
+  };
+}
+
+export function redoWorkspace(history: BlueprintWorkspaceHistory): BlueprintWorkspaceHistory {
+  const next = history.future[0];
+  if (!next) return history;
+  return {
+    past: [...history.past, clone(history.present)].slice(-100),
+    present: clone(next),
+    future: history.future.slice(1)
+  };
+}
+
+export function selectWorkspaceEntities(history: BlueprintWorkspaceHistory, selection: number[]): BlueprintWorkspaceHistory {
+  const valid = new Set((payload(history.present.document).entities ?? []).map((entity) => entity.entity_number));
+  return {
+    ...history,
+    present: { ...history.present, selection: [...new Set(selection)].filter((number) => valid.has(number)) }
+  };
+}
+
+export function addWorkspaceEntity(snapshot: BlueprintWorkspaceSnapshot, placement: EntityPlacement): BlueprintWorkspaceSnapshot {
+  if (!placement.name.trim()) throw new BlueprintWorkspaceError("Choose an entity before placing it.", "missing-entity-name");
+  if (!validCoordinate(placement.x) || !validCoordinate(placement.y)) throw new BlueprintWorkspaceError("Entity coordinates must be finite and within the supported canvas bounds.", "invalid-position");
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  const entities = blueprint.entities ?? [];
+  if (entities.length >= MAX_WORKSPACE_ENTITIES) throw new BlueprintWorkspaceError(`Blueprint Workspace is limited to ${MAX_WORKSPACE_ENTITIES.toLocaleString()} editable entities.`, "entity-limit");
+  const entityNumber = Math.max(0, ...entities.map((entity) => entity.entity_number)) + 1;
+  const entity: BlueprintEntity = {
+    entity_number: entityNumber,
+    name: placement.name.trim(),
+    position: { x: placement.x, y: placement.y },
+    direction: normalizeDirection(placement.direction),
+    ...(placement.recipe?.trim() ? { recipe: placement.recipe.trim() } : {})
+  };
+  blueprint.entities = [...entities, entity];
+  return { ...snapshot, document, selection: [entityNumber] };
+}
+
+export function moveWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, entityNumbers: number[], deltaX: number, deltaY: number): BlueprintWorkspaceSnapshot {
+  if (!validCoordinate(deltaX) || !validCoordinate(deltaY)) throw new BlueprintWorkspaceError("Move distance is outside the supported canvas bounds.", "invalid-move");
+  const selected = new Set(entityNumbers);
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  blueprint.entities = (blueprint.entities ?? []).map((entity) => selected.has(entity.entity_number)
+    ? { ...entity, position: { x: entity.position.x + deltaX, y: entity.position.y + deltaY } }
+    : entity);
+  if ((blueprint.entities ?? []).some((entity) => !validCoordinate(entity.position.x) || !validCoordinate(entity.position.y))) {
+    throw new BlueprintWorkspaceError("That move would place an entity outside the supported canvas bounds.", "invalid-position");
+  }
+  return { ...snapshot, document, selection: [...selected] };
+}
+
+export function rotateWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, entityNumbers: number[], steps = 1): BlueprintWorkspaceSnapshot {
+  if (!Number.isInteger(steps)) throw new BlueprintWorkspaceError("Rotation steps must be a whole number.", "invalid-rotation");
+  const selected = new Set(entityNumbers);
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  blueprint.entities = (blueprint.entities ?? []).map((entity) => selected.has(entity.entity_number)
+    ? { ...entity, direction: (((entity.direction ?? 0) + steps * 4) % 16 + 16) % 16 }
+    : entity);
+  return { ...snapshot, document, selection: [...selected] };
+}
+
+function referencesDeleted(value: unknown, deleted: Set<number>): unknown {
+  if (Array.isArray(value)) return value.map((entry) => referencesDeleted(entry, deleted)).filter((entry) => entry !== undefined);
+  if (!value || typeof value !== "object") return value;
+  const object = value as Record<string, unknown>;
+  if (typeof object.entity_id === "number" && deleted.has(object.entity_id)) return undefined;
+  return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, referencesDeleted(entry, deleted)]).filter(([, entry]) => entry !== undefined));
+}
+
+export function deleteWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, entityNumbers: number[]): BlueprintWorkspaceSnapshot {
+  const deleted = new Set(entityNumbers);
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  blueprint.entities = (blueprint.entities ?? []).filter((entity) => !deleted.has(entity.entity_number)).map((entity) => {
+    const cleaned = referencesDeleted(entity, deleted) as BlueprintEntity;
+    if (Array.isArray(cleaned.neighbours)) cleaned.neighbours = cleaned.neighbours.filter((number) => typeof number !== "number" || !deleted.has(number));
+    return cleaned;
+  });
+  return { ...snapshot, document, selection: [] };
+}
+
+export function updateWorkspaceEntity(snapshot: BlueprintWorkspaceSnapshot, entityNumber: number, patch: Partial<Pick<BlueprintEntity, "name" | "direction" | "recipe">>): BlueprintWorkspaceSnapshot {
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  let found = false;
+  blueprint.entities = (blueprint.entities ?? []).map((entity) => {
+    if (entity.entity_number !== entityNumber) return entity;
+    found = true;
+    const name = patch.name === undefined ? entity.name : patch.name.trim();
+    if (!name) throw new BlueprintWorkspaceError("Entity name cannot be empty.", "missing-entity-name");
+    const direction = patch.direction === undefined ? entity.direction : normalizeDirection(patch.direction);
+    const recipe = patch.recipe === undefined ? entity.recipe : patch.recipe.trim() || undefined;
+    const next = { ...entity, name, direction };
+    if (recipe) next.recipe = recipe;
+    else delete next.recipe;
+    return next;
+  });
+  if (!found) throw new BlueprintWorkspaceError(`Entity ${entityNumber} is no longer present.`, "unknown-entity");
+  return { ...snapshot, document, selection: [entityNumber] };
+}
+
+export function duplicateWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, entityNumbers: number[], offset = 1): BlueprintWorkspaceSnapshot {
+  const selected = new Set(entityNumbers);
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  const entities = blueprint.entities ?? [];
+  const copies = entities.filter((entity) => selected.has(entity.entity_number));
+  if (entities.length + copies.length > MAX_WORKSPACE_ENTITIES) throw new BlueprintWorkspaceError("Duplicating this selection would exceed the workspace entity limit.", "entity-limit");
+  let nextNumber = Math.max(0, ...entities.map((entity) => entity.entity_number)) + 1;
+  const newSelection: number[] = [];
+  const duplicates = copies.map((entity) => {
+    const copy = clone(entity);
+    copy.entity_number = nextNumber++;
+    copy.position = { x: entity.position.x + offset, y: entity.position.y + offset };
+    delete copy.connections;
+    delete copy.wires;
+    delete copy.neighbours;
+    newSelection.push(copy.entity_number);
+    return copy;
+  });
+  blueprint.entities = [...entities, ...duplicates];
+  return { ...snapshot, document, selection: newSelection };
+}
+
+export function analyzeWorkspace(snapshot: BlueprintWorkspaceSnapshot): BlueprintAnalysisReport {
+  return analyzeBlueprint(encodeBlueprint(snapshot.document), snapshot.profileId);
+}
+
+export function createProjectRecord(snapshot: BlueprintWorkspaceSnapshot, existing?: BlueprintProjectRecord): BlueprintProjectRecord {
+  const now = new Date().toISOString();
+  const root = snapshot.document.blueprint ?? snapshot.document.blueprint_book ?? snapshot.document.deconstruction_planner ?? snapshot.document.upgrade_planner;
+  const name = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : snapshot.document.blueprint_book ? "Untitled blueprint book" : snapshot.document.deconstruction_planner ? "Untitled deconstruction planner" : snapshot.document.upgrade_planner ? "Untitled upgrade planner" : "Untitled blueprint";
+  return {
+    schemaVersion: BLUEPRINT_WORKSPACE_SCHEMA_VERSION,
+    id: existing?.id ?? crypto.randomUUID(),
+    name,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    profileId: snapshot.profileId,
+    document: clone(snapshot.document)
+  };
+}

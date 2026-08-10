@@ -4,7 +4,7 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.7.0 adds an optional read-only Factorio 2.0 telemetry mod and a
+Version 0.8.0 adds a unified Blueprint Workspace on top of the optional read-only Factorio 2.0 telemetry mod and a
 versioned local desktop bridge while retaining the accepted Phase 1–6 planning,
 blueprint, and manual-vision foundations. The Companion can now report exact
 selected-entity identity, recipe, status, modules, position, direction, power,
@@ -91,7 +91,7 @@ users should not need to discover stacked implementation branches.
 - direct user constraints always overriding saved defaults;
 - deterministic plan explanations and calculation IDs;
 - the complete Phase 2 recipe, module, beacon, fuel, power, and belt engine;
-- 88 automated telemetry, vision, generator, profile-import, blueprint, calculation,
+- 93 automated workspace, telemetry, vision, generator, profile-import, blueprint, calculation,
   input-boundary, conversation, and data
   tests.
 
@@ -169,7 +169,7 @@ The complete checklist and exact expected results are in
 6. Feed one generated string back through **Blueprint Analyzer** and confirm
    the bill, recipes, and semantic round trip.
 7. Retest invalid and oversized input while the last valid result remains.
-8. Run `npm test`; the full version `0.7.0` suite must pass (88 tests).
+8. Run `npm test`; the full version `0.8.0` suite must pass (93 tests).
 
 ## Deterministic Phase 2 engine retained
 

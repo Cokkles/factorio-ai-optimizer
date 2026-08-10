@@ -3,11 +3,9 @@ import { calculatePlan, MAX_TARGET_RATE_PER_MINUTE } from "./core/calculator.ts"
 import { defaultRequest, profiles } from "./core/data.ts";
 import type { PlanRequest, PlayerPreferences, SavedPlanSummary } from "./core/types.ts";
 import { CompanionPanel } from "./components/CompanionPanel.tsx";
-import { BlueprintAnalyzer } from "./components/BlueprintAnalyzer.tsx";
-import { BlueprintGenerator } from "./components/BlueprintGenerator.tsx";
+import { BlueprintWorkspace } from "./components/BlueprintWorkspace.tsx";
 import { FactoryVision } from "./components/FactoryVision.tsx";
 import { TelemetryLink } from "./components/TelemetryLink.tsx";
-import { CompanionStatusRail } from "./components/CompanionStatusRail.tsx";
 import { ContextBar, type InterfaceDensity } from "./components/ContextBar.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Planner } from "./components/Planner.tsx";
@@ -72,14 +70,13 @@ export default function App() {
   function handleDensity(next: InterfaceDensity) { localStorage.setItem("factorio-ai-optimizer.interface-density.v1", next); setDensity(next); }
 
   const visibleError = operationError || planState.error;
-  const hasRightRail = view === "planner" || view === "generator";
+  const hasRightRail = view === "planner";
   return <div className={`app-shell density-${density} ${!hasRightRail ? "without-companion" : ""}`}>
     <Sidebar active={view} onChange={setView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "generator" && <BlueprintGenerator initialProfileId={request.profileId} onProfileChange={(profileId) => changeRequest({ ...request, profileId })} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "blueprints" && <BlueprintAnalyzer initialProfileId={request.profileId} />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
-    {view === "generator" && <CompanionStatusRail />}
   </div>;
 }

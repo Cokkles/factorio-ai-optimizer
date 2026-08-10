@@ -1,6 +1,6 @@
 # Windows Setup, Update, and Acceptance Testing
 
-This guide covers the current Phase 6 browser application and Tauri
+This guide covers the current Phase 7 browser application and Tauri
 desktop shell.
 
 ## Requirements
@@ -91,9 +91,10 @@ npm run typecheck
 npm run build
 ```
 
-For version `0.6.0`, the expected automated result is 81 passing tests.
+For version `0.7.0`, the expected automated result is 88 passing tests.
 
-For manual-vision acceptance, continue with [Phase 6 testing](TESTING_PHASE_6.md).
+For telemetry acceptance, continue with [Phase 7 testing](TESTING_PHASE_7.md).
+For manual-vision regression, continue with [Phase 6 testing](TESTING_PHASE_6.md).
 Phase 5 generation, Phase 4 analysis, and Phase 3 calculator/conversation
 regression steps remain below.
 

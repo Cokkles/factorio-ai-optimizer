@@ -253,6 +253,15 @@ interfaces while keeping the system optional and advisory.
 The companion identifies the selected factory component and current status,
 survives incompatible versions safely, and remains functional without the mod.
 
+### Current status
+
+Acceptance candidate in version `0.7.0`: optional Factorio 2.0 runtime mod,
+explicit desktop installer, fixed `script-output` transport, schema/protocol
+handshake, size/freshness gates, exact selected-entity state, bounded force and
+profile context, disconnect recovery, in-memory retention, and conservative
+visual/telemetry conflict reporting. Whole-factory graphs, rolling rates, live
+session goals, and proactive alerts remain later phases.
+
 ## Phase 8 — Live passive companion
 
 ### Purpose

@@ -41,7 +41,7 @@ jobs:
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: "Factorio AI Companion ${{ github.ref_name }}"
-          releaseBody: "Unsigned Phase 5 preview build. Verify the published checksum and follow docs/TESTING_PHASE_5.md."
+          releaseBody: "Unsigned Factorio AI Companion preview build. Verify the published checksum and follow the acceptance guide for the tagged version. Version 0.7.0 uses docs/TESTING_PHASE_7.md."
           releaseDraft: true
           prerelease: true
 

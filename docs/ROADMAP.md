@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.7.0
+## Current acceptance target — Version 0.8.0
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -31,7 +31,9 @@ does not imply the entire future subsystem is finished.
 - ✅ Exact selected-entity recipe/status/module/power/layout context
 - ✅ Bounded research, production totals, train, alert, surface, and mod-profile context
 - ✅ Vision/telemetry corroboration and conflict preservation
-- ✅ 88 automated tests
+- ✅ Unified editable Blueprint Workspace with local recovery and project drafts
+- ✅ Shared generation, analysis, validation, and export document flow
+- ✅ 93 automated tests
 
 ## Phase status
 
@@ -45,7 +47,8 @@ does not imply the entire future subsystem is finished.
 | 5 | Blueprint generator | Core complete; player accepted |
 | 6 | Manual screenshot analysis | Core complete; player accepted |
 | 7 | Companion telemetry mod | Acceptance candidate; Windows/Factorio checks remain |
-| 8 | Live passive companion | Planned |
+| 8A | Blueprint Workspace | Acceptance candidate |
+| 8B | Live companion workflow | Planned |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -106,11 +109,20 @@ context, active-mod fingerprinting, 30-sample in-memory retention, and
 vision/telemetry conflict preservation. The app remains fully usable without
 the mod.
 
+## Phase 8A delivered scope
+
+Version `0.8.0` consolidates Blueprint Lab and Blueprint Analyzer into one
+editable, locally recoverable blueprint document. Ordinary blueprints support
+placement, selection, property editing, move, rotation, duplication, deletion,
+undo/redo, generation, live diagnostics, gated export, and local project
+checkpoints. Books and planners remain losslessly importable, analyzable,
+savable, and exportable while canvas mutation stays explicitly unsupported.
+
 ## Next deliverable
 
-After Phase 7 acceptance, Phase 8 combines current goals, telemetry, manual
-vision, plans, and events into a recoverable passive live session. Installer
-signing and full prototype import remain parallel tracks.
+Phase 8B combines goals, telemetry, explicit vision, capture requests, notes,
+and events into a recoverable passive live session. Installer signing and full
+prototype import remain parallel tracks.
 
 ## Parallel work tracks
 

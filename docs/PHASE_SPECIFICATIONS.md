@@ -284,6 +284,13 @@ The player can ask, plan, transfer, and revisit advice during play without
 excessive data entry, hidden recording, or stale context being presented as
 current.
 
+### Phase 8A current status
+
+Acceptance candidate in version `0.8.0`: unified editable Blueprint Workspace,
+loss-preserving import/export, deterministic generation handoff, live analyzer
+diagnostics, bounded entity editing, undo/redo, local recovery, and saved
+blueprint projects. Books and planners remain read-only on the canvas.
+
 ## Phase 9 — Proactive bottleneck detection
 
 ### Purpose

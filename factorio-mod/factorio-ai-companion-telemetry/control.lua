@@ -170,7 +170,7 @@ local function build_snapshot(player)
     kind = "factorio-ai-companion-snapshot",
     mod = {
       name = "factorio-ai-companion-telemetry",
-      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.7.0",
+      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.8.0",
       protocolVersion = PROTOCOL_VERSION
     },
     capabilities = {

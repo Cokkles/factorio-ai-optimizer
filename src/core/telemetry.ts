@@ -241,8 +241,16 @@ function normalizeLuaOmissions(value: Record<string, unknown>): void {
     if (!("research" in value.force)) value.force.research = null;
     if (!("trainCount" in value.force)) value.force.trainCount = null;
     if (!("alertCount" in value.force)) value.force.alertCount = null;
+    if (isObject(value.force.production)) {
+      // Factorio's Lua JSON serializer represents an empty table as `{}`. These
+      // fields are always lists in the protocol, so normalize that one ambiguous
+      // empty-table representation before schema validation.
+      if (isObject(value.force.production.topInputs) && Object.keys(value.force.production.topInputs).length === 0) value.force.production.topInputs = [];
+      if (isObject(value.force.production.topOutputs) && Object.keys(value.force.production.topOutputs).length === 0) value.force.production.topOutputs = [];
+    }
   }
   if (!isObject(value.selected)) return;
+  if (isObject(value.selected.modules) && Object.keys(value.selected.modules).length === 0) value.selected.modules = [];
   for (const field of [
     "unitNumber", "tileWidth", "tileHeight", "status", "statusName", "recipe", "energyJoules",
     "electricNetworkId", "electricConnected", "disabledByControlBehavior", "beltShape", "pickupPosition", "dropPosition"

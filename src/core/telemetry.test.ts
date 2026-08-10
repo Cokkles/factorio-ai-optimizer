@@ -94,6 +94,17 @@ test("telemetry parser normalizes nullable keys omitted by Lua JSON tables", () 
   assert.equal(parsed.snapshot.selected, null);
 });
 
+test("telemetry parser accepts Factorio's empty-table encoding for protocol lists", () => {
+  const luaEncoded = {
+    ...snapshot,
+    selected: { ...snapshot.selected, modules: {} },
+    force: { ...snapshot.force, production: { topInputs: [{ name: "iron-ore", count: 24 }], topOutputs: {} } }
+  };
+  const parsed = parseTelemetrySnapshot(JSON.stringify(luaEncoded));
+  assert.deepEqual(parsed.snapshot.selected?.modules, []);
+  assert.deepEqual(parsed.snapshot.force.production.topOutputs, []);
+});
+
 test("telemetry freshness distinguishes live, delayed, and stale files", () => {
   assert.equal(telemetryFreshness(9_000, 10_000), "current");
   assert.equal(telemetryFreshness(4_000, 10_000), "recent");

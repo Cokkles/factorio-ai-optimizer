@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { decodeBlueprint, encodeBlueprint } from "../core/blueprint-codec.ts";
 import {
   blueprintLayoutFamilies,
@@ -83,6 +83,8 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
   const [tool, setTool] = useState<string>("select");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
+  const drag = useRef<null | { pointerId: number; ids: number[]; startX: number; startY: number }>(null);
   const [status, setStatus] = useState("Recovered drafts remain local. Choose an entity or import/generate a blueprint.");
   const [importDraft, setImportDraft] = useState("");
   const [showImport, setShowImport] = useState(false);
@@ -91,6 +93,9 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
   const [targetRate, setTargetRate] = useState(450);
   const [project, setProject] = useState<BlueprintProjectRecord | undefined>();
   const [projects, setProjects] = useState<BlueprintProjectRecord[]>(() => listBlueprintProjects());
+  const [liveIntent] = useState<null | { goal?: string; selectedEntity?: string | null; surface?: string | null; createdAt?: string }>(() => {
+    try { return JSON.parse(localStorage.getItem("factorio-ai-companion.blueprint-intent.v1") ?? "null"); } catch { return null; }
+  });
   const snapshot = history.present;
   const editable = Boolean(snapshot.document.blueprint);
   const entities = snapshot.document.blueprint?.entities ?? [];
@@ -148,13 +153,45 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
     edit((current) => addWorkspaceEntity(current, { name: tool, x, y }), `${title(tool)} placed at ${x}, ${y}.`);
   }
 
-  function chooseEntity(event: React.MouseEvent, entity: BlueprintEntity) {
+  function entityPointer(event: React.PointerEvent<SVGGElement>) {
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!svg) return { x: 0, y: 0 };
+    const box = svg.getBoundingClientRect();
+    return {
+      x: pan.x - viewWidth / 2 + (event.clientX - box.left) / box.width * viewWidth,
+      y: pan.y - viewHeight / 2 + (event.clientY - box.top) / box.height * viewHeight
+    };
+  }
+
+  function beginEntityDrag(event: React.PointerEvent<SVGGElement>, entity: BlueprintEntity) {
+    if (tool !== "select") return;
     event.stopPropagation();
-    const selection = event.shiftKey
+    const nextSelection = event.shiftKey
       ? snapshot.selection.includes(entity.entity_number) ? snapshot.selection.filter((id) => id !== entity.entity_number) : [...snapshot.selection, entity.entity_number]
-      : [entity.entity_number];
-    setHistory((current) => selectWorkspaceEntities(current, selection));
-    setTool("select");
+      : snapshot.selection.includes(entity.entity_number) ? snapshot.selection : [entity.entity_number];
+    setHistory((current) => selectWorkspaceEntities(current, nextSelection));
+    if (!nextSelection.includes(entity.entity_number)) return;
+    const point = entityPointer(event);
+    drag.current = { pointerId: event.pointerId, ids: nextSelection, startX: point.x, startY: point.y };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragPreview({ ids: nextSelection, dx: 0, dy: 0 });
+  }
+
+  function continueEntityDrag(event: React.PointerEvent<SVGGElement>) {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    const point = entityPointer(event);
+    setDragPreview({ ids: drag.current.ids, dx: snap(point.x - drag.current.startX), dy: snap(point.y - drag.current.startY) });
+  }
+
+  function endEntityDrag(event: React.PointerEvent<SVGGElement>) {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    const current = drag.current;
+    const point = entityPointer(event);
+    const dx = snap(point.x - current.startX);
+    const dy = snap(point.y - current.startY);
+    drag.current = null;
+    setDragPreview(null);
+    if (dx || dy) edit((snapshot) => moveWorkspaceEntities(snapshot, current.ids, dx, dy), `Selection moved ${dx}, ${dy} tiles.`);
   }
 
   function saveProject() {
@@ -195,6 +232,7 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
       <button className="primary" disabled={!exportReady} onClick={() => void exportBlueprint()}>Copy blueprint</button>
     </section>
     <p className="bpw-status" role="status">{status}</p>
+    {liveIntent && <section className="content-card bpw-live-intent"><div><span className="eyebrow">LIVE SESSION HANDOFF</span><strong>{liveIntent.goal || "Inspect and improve the captured factory area"}</strong><small>{liveIntent.selectedEntity ? `Selected: ${title(liveIntent.selectedEntity)}` : "No entity selected"}{liveIntent.surface ? ` · ${liveIntent.surface}` : ""}</small></div><span>Reference evidence remains in Factory Vision</span></section>}
 
     {showImport && <section className="content-card bpw-popover"><label>Blueprint exchange string or JSON<textarea value={importDraft} onChange={(event) => setImportDraft(event.target.value)} rows={4} /></label><div><button className="save-button" onClick={importBlueprint}>Open on canvas</button><button className="secondary-button" onClick={() => { setImportDraft(encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT)); }}>Load safe fixture</button></div></section>}
     {showGenerate && <section className="content-card bpw-generate"><label>Verified layout<select value={familyId} onChange={(event) => setFamilyId(event.target.value as BlueprintLayoutFamilyId)}>{blueprintLayoutFamilies.map((family) => <option key={family.id} value={family.id} disabled={family.status !== "verified"}>{family.name}{family.status !== "verified" ? " · planned" : ""}</option>)}</select></label><label>Target per minute<input type="number" min="1" max="1000000000" value={targetRate} onChange={(event) => setTargetRate(Number(event.target.value))} /></label><button className="save-button" onClick={generate}>Generate into workspace</button></section>}
@@ -217,7 +255,8 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
             const category = categoryFor(entity.name);
             const active = snapshot.selection.includes(entity.entity_number);
             const size = category === "machine" ? 2.5 : category === "belt" ? .9 : .75;
-            return <g className={`bpw-entity ${active ? "selected" : ""}`} key={entity.entity_number} transform={`translate(${entity.position.x} ${entity.position.y}) rotate(${(entity.direction ?? 0) * 22.5})`} onClick={(event) => chooseEntity(event, entity)}>
+            const preview = dragPreview?.ids.includes(entity.entity_number) ? dragPreview : null;
+            return <g className={`bpw-entity ${active ? "selected" : ""}`} key={entity.entity_number} transform={`translate(${entity.position.x + (preview?.dx ?? 0)} ${entity.position.y + (preview?.dy ?? 0)}) rotate(${(entity.direction ?? 0) * 22.5})`} onPointerDown={(event) => beginEntityDrag(event, entity)} onPointerMove={continueEntityDrag} onPointerUp={endEntityDrag} onPointerCancel={() => { drag.current = null; setDragPreview(null); }}>
               <rect x={-size / 2} y={-size / 2} width={size} height={size} rx={category === "machine" ? .22 : .1} fill={colors[category]} stroke={active ? "#fff1c9" : "rgba(245,246,245,.55)"} strokeWidth={active ? .16 : .07} />
               <path d="M -.22 -.22 L .28 0 L -.22 .22 Z" fill="rgba(14,19,17,.75)" />
               {zoom > .8 && <text y={size / 2 + .45} textAnchor="middle" transform={`rotate(${-(entity.direction ?? 0) * 22.5})`} fontSize=".34" fill="#d7ded9">{entity.entity_number}</text>}

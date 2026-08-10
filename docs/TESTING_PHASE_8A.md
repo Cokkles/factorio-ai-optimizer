@@ -19,8 +19,10 @@ performs the native Rust/Tauri build on Windows.
 
 1. Open **Blueprint Workspace** and confirm a blank grid appears.
 2. Place a belt, inserter, assembler, power pole, pipe, and chest.
-3. Select one entity and change its prototype, direction, or recipe.
-4. Shift-click a second entity, rotate/duplicate the group, then undo and redo.
+3. Select one entity, drag it to a new snapped position, and change its
+   prototype, direction, or recipe.
+4. Shift-click a second entity, drag/rotate/duplicate the group, then undo and
+   redo.
 5. Import a known Factorio blueprint string and confirm its entities appear.
 6. Generate each verified layout family and confirm it opens on the same canvas.
 7. Confirm blocking diagnostics disable **Copy blueprint**.

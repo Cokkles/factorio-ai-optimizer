@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.8.0
+## Current acceptance target — Version 0.8.1
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -33,7 +33,10 @@ does not imply the entire future subsystem is finished.
 - ✅ Vision/telemetry corroboration and conflict preservation
 - ✅ Unified editable Blueprint Workspace with local recovery and project drafts
 - ✅ Shared generation, analysis, validation, and export document flow
-- ✅ 93 automated tests
+- ✅ Explicit in-game Send to Companion screenshot request
+- ✅ Recoverable goals, notes, quiet mode, timeline, retention, and blueprint handoff
+- ✅ Screenshot/telemetry session-identity correlation with stale evidence display
+- ✅ 98 automated tests
 
 ## Phase status
 
@@ -48,7 +51,7 @@ does not imply the entire future subsystem is finished.
 | 6 | Manual screenshot analysis | Core complete; player accepted |
 | 7 | Companion telemetry mod | Acceptance candidate; Windows/Factorio checks remain |
 | 8A | Blueprint Workspace | Acceptance candidate |
-| 8B | Live companion workflow | Planned |
+| 8B | Live companion workflow | Acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -57,14 +60,14 @@ does not imply the entire future subsystem is finished.
 
 1. Complete prototype import and installed-profile provenance.
 2. Expand deterministic tests across full imported data.
-3. Complete Phase 7 Windows mod install, Factorio runtime, and reconnect acceptance.
+3. Complete Phase 8A/8B Windows, Factorio runtime, capture, and recovery acceptance.
 4. Extend blueprint analysis and generation as installed-profile prototype data becomes
    available.
 5. Expand generated families after inserter, lane, and collision data is exact.
 6. Complete installer signing and clean-machine release checks.
-7. Expand accepted telemetry into a recoverable live session context.
-8. Combine live goals, evidence, and events conservatively.
-9. Introduce conservative proactive alerts.
+7. Add native tray/global-hotkey support only after Windows packaging acceptance.
+8. Introduce conservative proactive alerts with quiet-mode suppression.
+9. Expand live telemetry toward bounded local factory graphs.
 10. Expand to whole-factory optimization and personalization.
 
 ## Phase 4 delivered scope
@@ -120,9 +123,19 @@ savable, and exportable while canvas mutation stays explicitly unsupported.
 
 ## Next deliverable
 
-Phase 8B combines goals, telemetry, explicit vision, capture requests, notes,
-and events into a recoverable passive live session. Installer signing and full
-prototype import remain parallel tracks.
+After Phase 8 acceptance, Phase 9 introduces conservative bottleneck detection
+and suppressible alerts using the retained evidence/session foundation.
+Installer signing and full prototype import remain parallel tracks.
+
+## Phase 8B delivered scope
+
+Version `0.8.1` adds a visible in-game **Send to Companion** button. One press
+causes Factorio to write one screenshot, one matching telemetry snapshot, and a
+versioned request through `script-output`. The running desktop app detects the
+request, opens Live Session, verifies save/session identity, retains the exact
+capture in Factory Vision, exposes freshness, and connects the player’s goal
+and constraints to Blueprint Workspace. Goals, notes, quiet mode, retention,
+and the bounded timeline survive companion restarts.
 
 ## Parallel work tracks
 

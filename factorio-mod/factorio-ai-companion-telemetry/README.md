@@ -9,10 +9,13 @@ runtime APIs and writes to:
 The visible **Send to Companion** button takes one explicit Factorio screenshot
 and writes the correlated evidence to:
 
-- `script-output/factorio-ai-companion/capture.png`
+- `script-output/factorio-ai-companion/capture-<player>-<tick>-<sequence>.png`
 - `script-output/factorio-ai-companion/capture-request.json`
 
-No screenshot is taken until the player presses the button.
+Each button press gets a unique PNG and embeds the exact same-tick telemetry in
+the request. The desktop companion retries an incomplete delivery, retains the
+accepted evidence, acknowledges it, and removes the temporary PNG. No
+screenshot is taken until the player presses the button.
 
 It does not read process memory, create game inputs, change entities, reveal
 unexplored areas, or send network traffic. Removing the mod folder disables the

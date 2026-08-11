@@ -20,6 +20,13 @@ export interface LiveCaptureEnvelope {
   bundle: NativeCaptureBundle;
 }
 
+export interface CaptureDeliveryState {
+  state: "idle" | "waiting" | "processing" | "delivered" | "failed";
+  requestId: string | null;
+  detail: string;
+  attempts: number;
+}
+
 interface AcceptedCapture extends LiveCaptureEnvelope {
   telemetry: ParsedTelemetry | null;
   visionObservationId: string | null;
@@ -78,7 +85,7 @@ async function retainCaptureEvidence(capture: LiveCaptureEnvelope): Promise<stri
   return observation.id;
 }
 
-export function LiveCompanion({ capture, onOpenWorkspace, onOpenVision }: { capture: LiveCaptureEnvelope | null; onOpenWorkspace: () => void; onOpenVision: () => void }) {
+export function LiveCompanion({ capture, delivery, onCaptureAccepted, onCaptureFailed, onOpenWorkspace, onOpenVision }: { capture: LiveCaptureEnvelope | null; delivery: CaptureDeliveryState; onCaptureAccepted: (capture: LiveCaptureEnvelope) => void; onCaptureFailed: (capture: LiveCaptureEnvelope, message: string) => void; onOpenWorkspace: () => void; onOpenVision: () => void }) {
   const [session, setSession] = useState<LiveSession>(() => loadLiveSession());
   const [goalDraft, setGoalDraft] = useState(session.goal);
   const [noteDraft, setNoteDraft] = useState("");
@@ -93,7 +100,8 @@ export function LiveCompanion({ capture, onOpenWorkspace, onOpenVision }: { capt
     let cancelled = false;
     void (async () => {
       try {
-        const telemetry = parseTelemetrySnapshot(capture.bundle.telemetryContents);
+        setStatus("Screenshot received. Verifying the matching telemetry and retaining the evidence locally…");
+        const telemetry = parseTelemetrySnapshot(JSON.stringify(capture.request.telemetry));
         if (telemetry.snapshot.game.sessionId !== capture.request.game.sessionId) throw new Error("The screenshot and telemetry belong to different Factorio sessions; neither was silently combined.");
         if (telemetry.snapshot.game.tick !== capture.request.game.tick) throw new Error("The screenshot request and telemetry ticks do not match; neither was silently combined.");
         const visionObservationId = await retainCaptureEvidence(capture);
@@ -116,8 +124,13 @@ export function LiveCompanion({ capture, onOpenWorkspace, onOpenVision }: { capt
         });
         setAccepted({ ...capture, telemetry, visionObservationId });
         setStatus("In-game request accepted. The screenshot and matching telemetry were retained locally as one evidence event.");
+        onCaptureAccepted(capture);
       } catch (reason) {
-        if (!cancelled) setStatus(`Capture request was preserved but not promoted: ${reason instanceof Error ? reason.message : String(reason)}`);
+        const message = reason instanceof Error ? reason.message : String(reason);
+        if (!cancelled) {
+          setStatus(`Capture request was preserved but not promoted: ${message}`);
+          onCaptureFailed(capture, message);
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -154,10 +167,10 @@ export function LiveCompanion({ capture, onOpenWorkspace, onOpenVision }: { capt
   const evidenceFreshness = accepted ? telemetryFreshness(accepted.bundle.screenshotModifiedAtMs, now) : "stale";
 
   return <div className="live-page">
-    <header className="page-header live-heading"><div><span className="eyebrow">PHASE 8B · PASSIVE LIVE COMPANION</span><h1>Live Session</h1><p>Current goals, explicit captures, matching telemetry, notes, and blueprint handoff in one recoverable local session.</p></div><div className={`live-state ${accepted ? "connected" : "waiting"}`}><i />{accepted ? "Capture linked" : "Waiting"}</div></header>
+    <header className="page-header live-heading"><div><span className="eyebrow">PHASE 8C · RELIABLE LIVE COMPANION</span><h1>Live Session</h1><p>Current goals, explicit captures, matching telemetry, notes, and blueprint handoff in one recoverable local session.</p></div><div className={`live-state ${accepted ? "connected" : delivery.state}`}><i />{delivery.state === "waiting" ? "Waiting for PNG" : delivery.state === "processing" ? "Processing" : delivery.state === "failed" ? "Needs attention" : accepted ? "Capture linked" : "Waiting"}</div></header>
 
     <section className="content-card live-toolbar"><div><span className="eyebrow">IN-GAME ACTION</span><strong>Press “Send to Companion” in Factorio</strong><small>The mod takes exactly one screenshot and writes one synchronized telemetry snapshot.</small></div><button onClick={() => updateSession((current) => toggleQuietMode(current, !current.quietMode))}>{session.quietMode ? "Disable quiet mode" : "Enable quiet mode"}</button><label>Retention<select value={session.retentionDays} onChange={(event) => updateSession((current) => ({ ...current, retentionDays: Number(event.target.value), updatedAt: new Date().toISOString() }))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option></select></label></section>
-    <p className="live-status" role="status">{status}</p>
+    <p className={`live-status delivery-${delivery.state}`} role="status" aria-live="polite">{delivery.state === "idle" ? status : delivery.detail}{delivery.attempts > 1 && delivery.state === "waiting" ? ` · attempt ${delivery.attempts}` : ""}</p>
 
     <div className="live-grid">
       <section className="content-card live-evidence">

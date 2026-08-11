@@ -19,6 +19,29 @@ export class BlueprintCodecError extends Error {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
+export function normalizeBlueprintInput(input: string): string {
+  let normalized = input.trim().replace(/^\uFEFF/, "");
+  const fenced = normalized.match(/^```(?:json|text)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced) normalized = fenced[1]!.trim();
+  if ((normalized.startsWith('"') && normalized.endsWith('"')) || (normalized.startsWith("'") && normalized.endsWith("'"))) {
+    const quote = normalized[0];
+    const body = normalized.slice(1, -1);
+    normalized = quote === '"' ? (() => {
+      try { return JSON.parse(normalized) as string; }
+      catch { return body; }
+    })() : body;
+  }
+  if (normalized.startsWith("0")) normalized = `0${normalized.slice(1).replace(/\s+/g, "")}`;
+  return normalized;
+}
+
+export function looksLikeBlueprintInput(input: string): boolean {
+  const normalized = normalizeBlueprintInput(input);
+  if (/^0[A-Za-z0-9+/]{12,}={0,2}$/.test(normalized)) return true;
+  if (!normalized.startsWith("{")) return false;
+  return /"(?:blueprint|blueprint_book|deconstruction_planner|upgrade_planner)"\s*:/.test(normalized.slice(0, 4_096));
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -112,7 +135,7 @@ function parseDocument(json: string): { document: BlueprintDocument; kind: Bluep
 }
 
 export function decodeBlueprint(input: string): DecodedBlueprint {
-  const trimmed = input.trim();
+  const trimmed = normalizeBlueprintInput(input);
   const inputBytes = encoder.encode(trimmed).length;
   if (!trimmed) throw new BlueprintCodecError("Paste a Factorio blueprint string or blueprint JSON first.", "empty-input");
   if (inputBytes > MAX_BLUEPRINT_INPUT_BYTES) {

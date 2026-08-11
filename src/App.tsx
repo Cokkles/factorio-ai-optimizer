@@ -6,7 +6,7 @@ import { CompanionPanel } from "./components/CompanionPanel.tsx";
 import { BlueprintWorkspace } from "./components/BlueprintWorkspace.tsx";
 import { FactoryVision } from "./components/FactoryVision.tsx";
 import { TelemetryLink } from "./components/TelemetryLink.tsx";
-import { LiveCompanion, type LiveCaptureEnvelope } from "./components/LiveCompanion.tsx";
+import { LiveCompanion, type CaptureDeliveryState, type LiveCaptureEnvelope } from "./components/LiveCompanion.tsx";
 import { ContextBar, type InterfaceDensity } from "./components/ContextBar.tsx";
 import { Knowledge } from "./components/Knowledge.tsx";
 import { Planner } from "./components/Planner.tsx";
@@ -16,7 +16,10 @@ import { Sidebar, type ViewId } from "./components/Sidebar.tsx";
 import { deletePlan, listSavedPlans, savePlan } from "./storage/plans.ts";
 import { loadPlayerPreferences, savePlayerPreferences } from "./storage/preferences.ts";
 import { parseCaptureRequest } from "./core/live-session.ts";
-import { nativeTelemetryAvailable, readNativeCaptureBundle, readNativeCaptureRequest } from "./integrations/telemetry.ts";
+import { acknowledgeNativeCapture, nativeTelemetryAvailable, readNativeCaptureBundle, readNativeCaptureRequest } from "./integrations/telemetry.ts";
+import { looksLikeBlueprintInput } from "./core/blueprint-codec.ts";
+
+const handledCaptureKey = "factorio-ai-companion.capture.last-accepted.v1";
 
 function normalizeRequest(next: PlanRequest): PlanRequest {
   const hydrated = { ...defaultRequest, ...next };
@@ -49,7 +52,13 @@ export default function App() {
   const [operationError, setOperationError] = useState("");
   const [density, setDensity] = useState<InterfaceDensity>(() => localStorage.getItem("factorio-ai-optimizer.interface-density.v1") === "compact" ? "compact" : "comfortable");
   const [liveCapture, setLiveCapture] = useState<LiveCaptureEnvelope | null>(null);
-  const lastCaptureRequest = useRef("");
+  const [captureDelivery, setCaptureDelivery] = useState<CaptureDeliveryState>({ state: "idle", requestId: null, detail: "Waiting for an explicit in-game capture request.", attempts: 0 });
+  const [pendingBlueprintImport, setPendingBlueprintImport] = useState<{ id: string; text: string } | null>(null);
+  const lastCaptureRequest = useRef(localStorage.getItem(handledCaptureKey) ?? "");
+  const pendingCaptureRequest = useRef("");
+  const bundledCaptureRequest = useRef("");
+  const captureAttempts = useRef(0);
+  const pollingCapture = useRef(false);
   const lastValidPlan = useRef(calculatePlan(defaultRequest));
 
   useEffect(() => { listSavedPlans().then(setSavedPlans).catch((reason) => setOperationError(String(reason))); }, []);
@@ -57,21 +66,48 @@ export default function App() {
     if (!nativeTelemetryAvailable()) return;
     let active = true;
     const poll = async () => {
+      if (pollingCapture.current) return;
+      pollingCapture.current = true;
       try {
         const requestFile = await readNativeCaptureRequest();
         const request = parseCaptureRequest(requestFile.requestContents);
-        if (!active || lastCaptureRequest.current === request.requestId) return;
+        if (!active || lastCaptureRequest.current === request.requestId || bundledCaptureRequest.current === request.requestId) return;
+        if (pendingCaptureRequest.current !== request.requestId) {
+          pendingCaptureRequest.current = request.requestId;
+          captureAttempts.current = 0;
+          setLiveCapture(null);
+          setView("live");
+        }
+        captureAttempts.current += 1;
+        setCaptureDelivery({ state: "waiting", requestId: request.requestId, detail: "Capture request received. Waiting for Factorio to finish the unique PNG…", attempts: captureAttempts.current });
         const bundle = await readNativeCaptureBundle();
         const bundledRequest = parseCaptureRequest(bundle.requestContents);
-        if (bundledRequest.requestId !== request.requestId) return;
-        lastCaptureRequest.current = request.requestId;
+        if (bundledRequest.requestId !== request.requestId) throw new Error("A newer capture request arrived while the previous PNG was being read; retrying the current request.");
+        bundledCaptureRequest.current = request.requestId;
         setLiveCapture({ request: bundledRequest, bundle });
+        setCaptureDelivery({ state: "processing", requestId: request.requestId, detail: "PNG received. Validating the exact embedded telemetry and retaining evidence…", attempts: captureAttempts.current });
         setView("live");
-      } catch { /* No request is normal until the player presses the in-game button. */ }
+      } catch (reason) {
+        if (pendingCaptureRequest.current && active) {
+          const message = reason instanceof Error ? reason.message : String(reason);
+          setCaptureDelivery({ state: captureAttempts.current >= 20 ? "failed" : "waiting", requestId: pendingCaptureRequest.current, detail: message, attempts: captureAttempts.current });
+        }
+      } finally { pollingCapture.current = false; }
     };
     void poll();
     const timer = window.setInterval(() => void poll(), 1_000);
     return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!looksLikeBlueprintInput(text)) return;
+      event.preventDefault();
+      setPendingBlueprintImport({ id: crypto.randomUUID(), text });
+      setView("workspace");
+    };
+    window.addEventListener("paste", onPaste, { capture: true });
+    return () => window.removeEventListener("paste", onPaste, { capture: true });
   }, []);
   const planState = useMemo(() => {
     try {
@@ -93,6 +129,20 @@ export default function App() {
   async function handleDelete(id: string) { await deletePlan(id); setSavedPlans(await listSavedPlans()); }
   function handlePreferences(next: PlayerPreferences) { setPreferences(savePlayerPreferences(next)); }
   function handleDensity(next: InterfaceDensity) { localStorage.setItem("factorio-ai-optimizer.interface-density.v1", next); setDensity(next); }
+  async function acceptCapture(capture: LiveCaptureEnvelope) {
+    lastCaptureRequest.current = capture.request.requestId;
+    bundledCaptureRequest.current = capture.request.requestId;
+    localStorage.setItem(handledCaptureKey, capture.request.requestId);
+    try {
+      const acknowledgement = await acknowledgeNativeCapture(capture.request.requestId, capture.request.capture.path);
+      setCaptureDelivery({ state: "delivered", requestId: capture.request.requestId, detail: acknowledgement.screenshotRemoved ? "Capture retained and acknowledged; the temporary PNG was removed." : "Capture retained and acknowledged.", attempts: captureAttempts.current });
+    } catch (reason) {
+      setCaptureDelivery({ state: "delivered", requestId: capture.request.requestId, detail: `Capture retained; cleanup acknowledgement needs attention: ${reason instanceof Error ? reason.message : String(reason)}`, attempts: captureAttempts.current });
+    }
+  }
+  function failCapture(capture: LiveCaptureEnvelope, message: string) {
+    setCaptureDelivery({ state: "failed", requestId: capture.request.requestId, detail: message, attempts: captureAttempts.current });
+  }
 
   const visibleError = operationError || planState.error;
   const hasRightRail = view === "planner";
@@ -100,7 +150,7 @@ export default function App() {
     <Sidebar active={view} onChange={setView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} />}{view === "live" && <LiveCompanion capture={liveCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} pendingImport={pendingBlueprintImport} onPendingImportHandled={(id) => setPendingBlueprintImport((current) => current?.id === id ? null : current)} />}{view === "live" && <LiveCompanion capture={liveCapture} delivery={captureDelivery} onCaptureAccepted={(capture) => void acceptCapture(capture)} onCaptureFailed={failCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
   </div>;

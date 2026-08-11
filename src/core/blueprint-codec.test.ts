@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
 import { deflate } from "pako";
-import { BlueprintCodecError, decodeBlueprint, encodeBlueprint, MAX_BLUEPRINT_INPUT_BYTES, MAX_BLUEPRINT_JSON_BYTES, MAX_BLUEPRINT_NODES, semanticallyEquivalent } from "./blueprint-codec.ts";
+import { BlueprintCodecError, decodeBlueprint, encodeBlueprint, looksLikeBlueprintInput, MAX_BLUEPRINT_INPUT_BYTES, MAX_BLUEPRINT_JSON_BYTES, MAX_BLUEPRINT_NODES, normalizeBlueprintInput, semanticallyEquivalent } from "./blueprint-codec.ts";
 import { FACTORIO_2_0_66_VERSION, OFFICIAL_WIKI_BLUEPRINT_STRING, SAMPLE_BLUEPRINT_BOOK, SAMPLE_CIRCUIT_BLUEPRINT } from "./blueprint-fixtures.ts";
 import type { BlueprintDocument } from "./blueprint-types.ts";
 
@@ -29,6 +29,15 @@ test("official game-exported wiki fixture decodes and re-encodes", () => {
   assert.equal(decoded.document.blueprint?.label, "hello from the changelog!");
   assert.equal(decoded.document.blueprint?.entities?.[0]?.name, "transport-belt");
   assert.ok(semanticallyEquivalent(decoded.document, decodeBlueprint(encodeBlueprint(decoded.document)).document));
+});
+
+test("game exports survive common clipboard wrappers and line wrapping", () => {
+  const encoded = encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT);
+  const wrapped = `\n\uFEFF\`\`\`text\n${encoded.slice(0, 40)}\n${encoded.slice(40)}\n\`\`\`\n`;
+  assert.equal(normalizeBlueprintInput(wrapped), encoded);
+  assert.equal(decodeBlueprint(wrapped).document.blueprint?.label, "Phase 4 circuit cell");
+  assert.equal(looksLikeBlueprintInput(wrapped), true);
+  assert.equal(looksLikeBlueprintInput("0.8.2 release notes"), false);
 });
 
 test("object key order does not change semantic equivalence", () => {

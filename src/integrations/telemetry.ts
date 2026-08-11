@@ -28,6 +28,13 @@ export interface NativeCaptureRequestFile {
   requestModifiedAtMs: number;
 }
 
+export interface NativeCaptureAcknowledgement {
+  requestId: string;
+  screenshotRemoved: boolean;
+  temporaryFilesRemoved: number;
+  acknowledgementPath: string;
+}
+
 export function nativeTelemetryAvailable(): boolean {
   return isTauri();
 }
@@ -50,4 +57,9 @@ export async function readNativeCaptureBundle(): Promise<NativeCaptureBundle> {
 export async function readNativeCaptureRequest(): Promise<NativeCaptureRequestFile> {
   if (!isTauri()) throw new Error("In-game capture requests are available in the packaged desktop app.");
   return await invoke<NativeCaptureRequestFile>("read_capture_request");
+}
+
+export async function acknowledgeNativeCapture(requestId: string, capturePath: string): Promise<NativeCaptureAcknowledgement> {
+  if (!isTauri()) throw new Error("Capture acknowledgement is available in the packaged desktop app.");
+  return await invoke<NativeCaptureAcknowledgement>("acknowledge_capture", { requestId, capturePath });
 }

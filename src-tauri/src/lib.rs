@@ -1,14 +1,13 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 const MAX_TELEMETRY_BYTES: u64 = 2_000_000;
 const MAX_CAPTURE_BYTES: u64 = 25_000_000;
 const TELEMETRY_RELATIVE_PATH: [&str; 3] = ["script-output", "factorio-ai-companion", "telemetry.json"];
 const CAPTURE_REQUEST_RELATIVE_PATH: [&str; 3] = ["script-output", "factorio-ai-companion", "capture-request.json"];
-const CAPTURE_IMAGE_RELATIVE_PATH: [&str; 3] = ["script-output", "factorio-ai-companion", "capture.png"];
 const MOD_FOLDER: &str = "factorio-ai-companion-telemetry";
 const MOD_INFO: &str = include_str!("../../factorio-mod/factorio-ai-companion-telemetry/info.json");
 const MOD_CONTROL: &str = include_str!("../../factorio-mod/factorio-ai-companion-telemetry/control.lua");
@@ -50,6 +49,50 @@ struct CaptureRequestRead {
     request_modified_at_ms: u64,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CaptureRequestDocument {
+    request_id: String,
+    capture: CaptureRequestDescriptor,
+    telemetry: serde_json::Value,
+}
+
+#[derive(Deserialize)]
+struct CaptureRequestDescriptor {
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IconReadRequest {
+    name: String,
+    icon_path: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FactorioIconRead {
+    name: String,
+    data_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FactorioIconBundle {
+    data_path: String,
+    icons: Vec<FactorioIconRead>,
+    missing: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CaptureAcknowledgement {
+    request_id: String,
+    screenshot_removed: bool,
+    temporary_files_removed: usize,
+    acknowledgement_path: String,
+}
+
 fn factorio_user_data_dir() -> Result<PathBuf, String> {
     #[cfg(target_os = "windows")]
     {
@@ -80,6 +123,69 @@ fn factorio_output_path(segments: &[&str]) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn capture_image_path(relative: &str) -> Result<PathBuf, String> {
+    const PREFIX: &str = "factorio-ai-companion/";
+    let filename = relative.strip_prefix(PREFIX).ok_or("Capture image path is outside the companion capture directory.")?;
+    if filename.is_empty() || filename.len() > 128 || !filename.starts_with("capture-") || !filename.ends_with(".png") || filename.contains('/') || filename.contains('\\') {
+        return Err("Capture image filename is invalid.".to_string());
+    }
+    let stem = &filename[..filename.len() - 4];
+    if !stem.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_') {
+        return Err("Capture image filename contains unsupported characters.".to_string());
+    }
+    factorio_output_path(&["script-output", "factorio-ai-companion", filename])
+}
+
+fn read_capture_request_document() -> Result<(PathBuf, fs::Metadata, String, CaptureRequestDocument), String> {
+    let request_path = factorio_output_path(&CAPTURE_REQUEST_RELATIVE_PATH)?;
+    let metadata = fs::metadata(&request_path).map_err(|error| format!("Capture request is not available at {}: {error}", request_path.display()))?;
+    if !metadata.is_file() { return Err("Capture request path is not an ordinary file.".to_string()); }
+    if metadata.len() > MAX_TELEMETRY_BYTES { return Err("Capture request exceeds the safety limit.".to_string()); }
+    let contents = fs::read_to_string(&request_path).map_err(|error| format!("Capture request could not be read: {error}"))?;
+    let document = serde_json::from_str::<CaptureRequestDocument>(&contents).map_err(|error| format!("Capture request could not be parsed: {error}"))?;
+    if document.request_id.is_empty() || document.request_id.len() > 256 { return Err("Capture request ID is invalid.".to_string()); }
+    Ok((request_path, metadata, contents, document))
+}
+
+fn png_is_complete(bytes: &[u8]) -> bool {
+    const HEADER: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10];
+    const TRAILER: &[u8] = &[73, 69, 78, 68, 174, 66, 96, 130];
+    bytes.starts_with(HEADER) && bytes.ends_with(TRAILER)
+}
+
+fn factorio_data_candidates(configured: Option<&str>) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(value) = configured.filter(|value| !value.trim().is_empty()) { candidates.push(PathBuf::from(value.trim())); }
+    #[cfg(target_os = "windows")]
+    {
+        for variable in ["ProgramFiles(x86)", "ProgramFiles"] {
+            if let Some(root) = std::env::var_os(variable) {
+                let root = PathBuf::from(root);
+                candidates.push(root.join("Steam").join("steamapps").join("common").join("Factorio"));
+                candidates.push(root.join("Factorio"));
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME") {
+        candidates.push(PathBuf::from(home).join("Library/Application Support/Steam/steamapps/common/Factorio/factorio.app/Contents"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        candidates.push(home.join(".steam/steam/steamapps/common/Factorio"));
+        candidates.push(home.join(".local/share/Steam/steamapps/common/Factorio"));
+    }
+    candidates
+}
+
+fn as_factorio_data_dir(candidate: &Path) -> Option<PathBuf> {
+    for path in [candidate.to_path_buf(), candidate.join("data")] {
+        if path.join("base").join("graphics").join("icons").is_dir() { return Some(path); }
+    }
+    None
+}
+
 fn modified_at_ms(metadata: &fs::Metadata, label: &str) -> Result<u64, String> {
     Ok(metadata.modified()
         .map_err(|error| format!("{label} modification time is unavailable: {error}"))?
@@ -101,9 +207,8 @@ fn read_telemetry_snapshot() -> Result<TelemetryFileRead, String> {
 
 #[tauri::command]
 fn read_capture_bundle() -> Result<CaptureBundleRead, String> {
-    let request_path = factorio_output_path(&CAPTURE_REQUEST_RELATIVE_PATH)?;
-    let screenshot_path = factorio_output_path(&CAPTURE_IMAGE_RELATIVE_PATH)?;
-    let request_metadata = fs::metadata(&request_path).map_err(|error| format!("Capture request is not available at {}: {error}", request_path.display()))?;
+    let (request_path, request_metadata, request_contents, request) = read_capture_request_document()?;
+    let screenshot_path = capture_image_path(&request.capture.path)?;
     let screenshot_metadata = fs::metadata(&screenshot_path).map_err(|error| format!("Requested screenshot is not available at {}: {error}", screenshot_path.display()))?;
     if !request_metadata.is_file() || !screenshot_metadata.is_file() { return Err("Capture request paths must resolve to ordinary files.".to_string()); }
     if request_metadata.len() > MAX_TELEMETRY_BYTES { return Err("Capture request exceeds the safety limit.".to_string()); }
@@ -114,9 +219,8 @@ fn read_capture_bundle() -> Result<CaptureBundleRead, String> {
         return Err("The requested screenshot is still being written; the companion will retry.".to_string());
     }
     let screenshot = fs::read(&screenshot_path).map_err(|error| format!("Requested screenshot could not be read: {error}"))?;
-    if !screenshot.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) { return Err("Requested screenshot is not a PNG file.".to_string()); }
-    let request_contents = fs::read_to_string(&request_path).map_err(|error| format!("Capture request could not be read: {error}"))?;
-    let telemetry_contents = fs::read_to_string(telemetry_path()?).map_err(|error| format!("Matching telemetry could not be read: {error}"))?;
+    if !png_is_complete(&screenshot) { return Err("The requested screenshot is incomplete; the companion will retry.".to_string()); }
+    let telemetry_contents = serde_json::to_string(&request.telemetry).map_err(|error| format!("Matching telemetry could not be preserved: {error}"))?;
     Ok(CaptureBundleRead {
         request_path: request_path.display().to_string(),
         screenshot_path: screenshot_path.display().to_string(),
@@ -130,13 +234,70 @@ fn read_capture_bundle() -> Result<CaptureBundleRead, String> {
 
 #[tauri::command]
 fn read_capture_request() -> Result<CaptureRequestRead, String> {
-    let request_path = factorio_output_path(&CAPTURE_REQUEST_RELATIVE_PATH)?;
-    let metadata = fs::metadata(&request_path).map_err(|error| format!("Capture request is not available at {}: {error}", request_path.display()))?;
-    if !metadata.is_file() { return Err("Capture request path is not an ordinary file.".to_string()); }
-    if metadata.len() > MAX_TELEMETRY_BYTES { return Err("Capture request exceeds the safety limit.".to_string()); }
+    let (request_path, metadata, request_contents, _) = read_capture_request_document()?;
     let request_modified_at_ms = modified_at_ms(&metadata, "Capture request")?;
-    let request_contents = fs::read_to_string(&request_path).map_err(|error| format!("Capture request could not be read: {error}"))?;
     Ok(CaptureRequestRead { request_path: request_path.display().to_string(), request_contents, request_modified_at_ms })
+}
+
+#[tauri::command]
+fn acknowledge_capture(request_id: String, capture_path: String) -> Result<CaptureAcknowledgement, String> {
+    let (_, _, _, current) = read_capture_request_document()?;
+    if current.request_id != request_id || current.capture.path != capture_path {
+        return Err("Capture acknowledgement does not match the current request.".to_string());
+    }
+    let screenshot_path = capture_image_path(&capture_path)?;
+    let screenshot_removed = match fs::remove_file(&screenshot_path) {
+        Ok(()) => true,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(error) => return Err(format!("Accepted capture screenshot could not be removed: {error}")),
+    };
+    let capture_dir = factorio_output_path(&["script-output", "factorio-ai-companion"])?;
+    let mut temporary_files_removed = if screenshot_removed { 1 } else { 0 };
+    if let Ok(entries) = fs::read_dir(&capture_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with("capture-") && name.ends_with(".png") && entry.path() != screenshot_path {
+                if fs::remove_file(entry.path()).is_ok() { temporary_files_removed += 1; }
+            }
+        }
+    }
+    let acknowledgement_path = factorio_output_path(&["script-output", "factorio-ai-companion", "capture-ack.json"])?;
+    let acknowledgement = serde_json::json!({
+        "schemaVersion": 1,
+        "kind": "factorio-ai-companion-capture-ack",
+        "requestId": request_id.clone(),
+        "state": "accepted"
+    });
+    fs::write(&acknowledgement_path, acknowledgement.to_string()).map_err(|error| format!("Capture acknowledgement could not be written: {error}"))?;
+    Ok(CaptureAcknowledgement { request_id, screenshot_removed, temporary_files_removed, acknowledgement_path: acknowledgement_path.display().to_string() })
+}
+
+#[tauri::command]
+fn load_factorio_icons(requests: Vec<IconReadRequest>, factorio_data_path: Option<String>) -> Result<FactorioIconBundle, String> {
+    if requests.len() > 256 { return Err("Icon request exceeds the 256-entry safety limit.".to_string()); }
+    let data_path = factorio_data_candidates(factorio_data_path.as_deref()).into_iter().find_map(|candidate| as_factorio_data_dir(&candidate))
+        .ok_or("Factorio artwork was not found automatically. Choose your Factorio folder (the folder containing data\\base) and try again.")?
+        .canonicalize().map_err(|error| format!("Factorio data directory could not be resolved: {error}"))?;
+    let mut icons = Vec::new();
+    let mut missing = Vec::new();
+    for request in requests {
+        if request.name.is_empty() || request.name.len() > 128 || !request.name.chars().all(|character| character.is_ascii_alphanumeric() || character == '-') {
+            return Err("Icon request contains an invalid prototype name.".to_string());
+        }
+        let segments = request.icon_path.split('/').collect::<Vec<_>>();
+        if segments.len() < 4 || segments.iter().any(|segment| segment.is_empty() || *segment == "." || *segment == ".." || segment.contains('\\')) {
+            return Err("Icon request contains an invalid relative path.".to_string());
+        }
+        let mut path = data_path.clone();
+        for segment in segments { path.push(segment); }
+        let canonical = match path.canonicalize() { Ok(path) => path, Err(_) => { missing.push(request.name); continue; } };
+        if !canonical.starts_with(&data_path) { return Err("Icon path escaped the Factorio data directory.".to_string()); }
+        let bytes = fs::read(&canonical).map_err(|error| format!("Factorio icon could not be read: {error}"))?;
+        if bytes.len() > 1_000_000 || !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) { missing.push(request.name); continue; }
+        icons.push(FactorioIconRead { name: request.name, data_url: format!("data:image/png;base64,{}", BASE64.encode(bytes)) });
+    }
+    Ok(FactorioIconBundle { data_path: data_path.display().to_string(), icons, missing })
 }
 
 #[tauri::command]
@@ -154,7 +315,7 @@ fn install_telemetry_mod() -> Result<ModInstallResult, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![read_telemetry_snapshot, read_capture_request, read_capture_bundle, install_telemetry_mod])
+        .invoke_handler(tauri::generate_handler![read_telemetry_snapshot, read_capture_request, read_capture_bundle, acknowledge_capture, load_factorio_icons, install_telemetry_mod])
         .run(tauri::generate_context!())
         .expect("error while running Factorio AI Optimizer");
 }
@@ -172,7 +333,8 @@ mod tests {
     #[test]
     fn capture_paths_are_restricted_to_factorio_script_output() {
         assert!(factorio_output_path(&CAPTURE_REQUEST_RELATIVE_PATH).expect("request path").ends_with(PathBuf::from("script-output").join("factorio-ai-companion").join("capture-request.json")));
-        assert!(factorio_output_path(&CAPTURE_IMAGE_RELATIVE_PATH).expect("image path").ends_with(PathBuf::from("script-output").join("factorio-ai-companion").join("capture.png")));
+        assert!(capture_image_path("factorio-ai-companion/capture-1-20-3.png").expect("image path").ends_with(PathBuf::from("script-output").join("factorio-ai-companion").join("capture-1-20-3.png")));
+        assert!(capture_image_path("../save.zip").is_err());
     }
 
     #[test]
@@ -183,5 +345,6 @@ mod tests {
         assert!(MOD_CONTROL.contains("SCHEMA_VERSION = 1"));
         assert!(MOD_CONTROL.contains("game.take_screenshot"));
         assert!(MOD_CONTROL.contains("capture-request.json"));
+        assert!(MOD_CONTROL.contains("capture_sequence"));
     }
 }

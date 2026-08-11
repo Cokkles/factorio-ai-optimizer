@@ -5,12 +5,13 @@ import { addLiveNote, appendLiveEvent, createLiveSession, parseCaptureRequest, p
 const request = {
   schemaVersion: 1,
   kind: "factorio-ai-companion-capture-request",
-  requestId: "save-1-player-1-7200",
-  mod: { name: "factorio-ai-companion-telemetry", version: "0.8.1", protocolVersion: 1 },
+  requestId: "save-1-player-1-capture-1-7200-1",
+  mod: { name: "factorio-ai-companion-telemetry", version: "0.8.2", protocolVersion: 1 },
   game: { version: "2.0.77", tick: 7200, sessionId: "save-1-player-1" },
   player: { index: 1, force: "player", surface: "nauvis", position: { x: 10, y: -3 } },
   selected: { name: "assembling-machine-2", type: "assembling-machine", position: { x: 12.5, y: -2.5 } },
-  capture: { path: "factorio-ai-companion/capture.png", showGui: true }
+  capture: { path: "factorio-ai-companion/capture-1-7200-1.png", showGui: true },
+  telemetry: { schemaVersion: 1, kind: "factorio-ai-companion-snapshot" }
 };
 
 test("capture request parser accepts the fixed explicit-capture contract", () => {

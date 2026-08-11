@@ -35,6 +35,13 @@ export interface EntityPlacement {
   recipe?: string;
 }
 
+export interface WorkspaceBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 export class BlueprintWorkspaceError extends Error {
   readonly code: string;
 
@@ -122,6 +129,17 @@ export function selectWorkspaceEntities(history: BlueprintWorkspaceHistory, sele
     ...history,
     present: { ...history.present, selection: [...new Set(selection)].filter((number) => valid.has(number)) }
   };
+}
+
+export function entityNumbersInBounds(snapshot: BlueprintWorkspaceSnapshot, bounds: WorkspaceBounds): number[] {
+  const minX = Math.min(bounds.minX, bounds.maxX);
+  const maxX = Math.max(bounds.minX, bounds.maxX);
+  const minY = Math.min(bounds.minY, bounds.maxY);
+  const maxY = Math.max(bounds.minY, bounds.maxY);
+  if (![minX, minY, maxX, maxY].every(validCoordinate)) throw new BlueprintWorkspaceError("Selection bounds are outside the supported canvas.", "invalid-selection-bounds");
+  return (payload(snapshot.document).entities ?? [])
+    .filter((entity) => entity.position.x >= minX && entity.position.x <= maxX && entity.position.y >= minY && entity.position.y <= maxY)
+    .map((entity) => entity.entity_number);
 }
 
 export function addWorkspaceEntity(snapshot: BlueprintWorkspaceSnapshot, placement: EntityPlacement): BlueprintWorkspaceSnapshot {
@@ -228,6 +246,51 @@ export function duplicateWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot,
     return copy;
   });
   blueprint.entities = [...entities, ...duplicates];
+  return { ...snapshot, document, selection: newSelection };
+}
+
+export function copyWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, entityNumbers: number[]): BlueprintEntity[] {
+  const selected = new Set(entityNumbers);
+  return clone((payload(snapshot.document).entities ?? []).filter((entity) => selected.has(entity.entity_number)));
+}
+
+export function pasteWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, copiedEntities: BlueprintEntity[], offset = 1): BlueprintWorkspaceSnapshot {
+  if (!copiedEntities.length) throw new BlueprintWorkspaceError("Copy one or more entities before pasting.", "empty-entity-clipboard");
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  const entities = blueprint.entities ?? [];
+  if (entities.length + copiedEntities.length > MAX_WORKSPACE_ENTITIES) throw new BlueprintWorkspaceError("Pasting this selection would exceed the workspace entity limit.", "entity-limit");
+  let nextNumber = Math.max(0, ...entities.map((entity) => entity.entity_number)) + 1;
+  const numberMap = new Map<number, number>();
+  for (const entity of copiedEntities) numberMap.set(entity.entity_number, nextNumber++);
+  const newSelection: number[] = [];
+  const copies = copiedEntities.map((source) => {
+    const copy = clone(source);
+    copy.entity_number = numberMap.get(source.entity_number)!;
+    copy.position = { x: source.position.x + offset, y: source.position.y + offset };
+    if (!validCoordinate(copy.position.x) || !validCoordinate(copy.position.y)) throw new BlueprintWorkspaceError("Pasted entities would be outside the supported canvas.", "invalid-position");
+    const remapReferences = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(remapReferences);
+      if (!value || typeof value !== "object") return value;
+      const object = value as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(object).flatMap(([key, entry]) => {
+        if (key === "entity_id" && typeof entry === "number") {
+          const mapped = numberMap.get(entry);
+          return mapped === undefined ? [] : [[key, mapped]];
+        }
+        return [[key, remapReferences(entry)]];
+      }));
+    };
+    if (copy.connections) copy.connections = remapReferences(copy.connections) as BlueprintEntity["connections"];
+    if (copy.wires) copy.wires = copy.wires.flatMap((wire) => {
+      if (!Array.isArray(wire) || !wire.every((value, index) => index % 2 === 1 || typeof value !== "number" || numberMap.has(value))) return [];
+      return [wire.map((value, index) => index % 2 === 0 && typeof value === "number" ? numberMap.get(value)! : value)];
+    });
+    if (copy.neighbours) copy.neighbours = copy.neighbours.flatMap((number) => typeof number === "number" && numberMap.has(number) ? [numberMap.get(number)!] : []);
+    newSelection.push(copy.entity_number);
+    return copy;
+  });
+  blueprint.entities = [...entities, ...copies];
   return { ...snapshot, document, selection: newSelection };
 }
 

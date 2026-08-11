@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.8.1
+## Current acceptance target — Version 0.8.2
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -36,7 +36,11 @@ does not imply the entire future subsystem is finished.
 - ✅ Explicit in-game Send to Companion screenshot request
 - ✅ Recoverable goals, notes, quiet mode, timeline, retention, and blueprint handoff
 - ✅ Screenshot/telemetry session-identity correlation with stale evidence display
-- ✅ 98 automated tests
+- ✅ Request-specific retryable screenshot delivery and acknowledgement cleanup
+- ✅ Application-wide paste-to-import with clipboard-wrapper normalization
+- ✅ Searchable visual entity catalogue backed by the player's local Factorio artwork
+- ✅ Marquee selection, group drag, internal copy/paste, shortcuts, and visible action feedback
+- ✅ 102 automated tests
 
 ## Phase status
 
@@ -52,6 +56,7 @@ does not imply the entire future subsystem is finished.
 | 7 | Companion telemetry mod | Acceptance candidate; Windows/Factorio checks remain |
 | 8A | Blueprint Workspace | Acceptance candidate |
 | 8B | Live companion workflow | Acceptance candidate |
+| 8C | Reliability and editor usability | Acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -60,7 +65,7 @@ does not imply the entire future subsystem is finished.
 
 1. Complete prototype import and installed-profile provenance.
 2. Expand deterministic tests across full imported data.
-3. Complete Phase 8A/8B Windows, Factorio runtime, capture, and recovery acceptance.
+3. Complete Phase 8C Windows, Factorio runtime, capture, import, local-icon, and editor acceptance.
 4. Extend blueprint analysis and generation as installed-profile prototype data becomes
    available.
 5. Expand generated families after inserter, lane, and collision data is exact.
@@ -136,6 +141,19 @@ request, opens Live Session, verifies save/session identity, retains the exact
 capture in Factory Vision, exposes freshness, and connects the player’s goal
 and constraints to Blueprint Workspace. Goals, notes, quiet mode, retention,
 and the bounded timeline survive companion restarts.
+
+## Phase 8C delivered scope
+
+Version `0.8.2` replaces the shared screenshot filename with a unique file per
+button press, embeds the exact telemetry snapshot inside the request, exposes
+waiting/processing/accepted/failed delivery states, retries incomplete PNGs,
+and acknowledges accepted evidence before removing the temporary image. The
+Blueprint Workspace accepts a real Factorio string pasted anywhere in the app,
+normalizes common clipboard wrapping, provides explicit import errors, and adds
+a searchable categorized vanilla catalogue, local-install artwork, marquee
+selection, group drag, internal entity copy/paste, keyboard shortcuts, and
+pressed/loading/complete feedback. The Official Factorio Wiki supplies the
+reference catalogue; Wube artwork is not packaged or hotlinked.
 
 ## Parallel work tracks
 

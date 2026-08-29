@@ -720,6 +720,23 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .nav-entry small { font-size: .7rem; }
 .nav-entry em { font-size: .64rem; }
 
+/* Phase 8D1 advanced canvas foundation */
+.bpw-page > .bpw-heading { display: none; }
+.bpw-heading-d1 { align-items: center; }
+.bpw-engine-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 7px 9px; border: 1px solid #39443d; border-radius: 5px; background: #141a16; }
+.bpw-engine-bar > span { color: #89968d; font-size: .66rem; font-weight: 900; text-transform: uppercase; }
+.bpw-engine-switch { display: inline-flex; gap: 4px; }
+.bpw-engine-switch button { min-height: 30px; padding: 0 9px; color: #89958d; border: 1px solid #455149; border-radius: 4px; background: #1b211c; font-size: .64rem; font-weight: 900; text-transform: uppercase; }
+.bpw-engine-switch button.active { color: #f2b27e; border-color: #b86a3e; background: rgba(122,65,31,.3); box-shadow: inset 0 -2px #dd884c; }
+.bpw-compatibility-canvas.hidden { display: none; }
+.bpw-pixi-shell { position: relative; min-height: 570px; overflow: hidden; border: 1px solid #3d5045; border-radius: 6px; background: #0f1512; }
+.bpw-pixi-canvas { position: absolute; inset: 0; touch-action: none; }
+.bpw-pixi-canvas canvas { width: 100%; height: 100%; display: block; }
+.bpw-pixi-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #d4a77e; background: rgba(15,21,18,.88); font-size: .75rem; font-weight: 900; text-transform: uppercase; }
+.bpw-pixi-overlay { position: absolute; right: 9px; bottom: 9px; left: 9px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; }
+.bpw-pixi-overlay span, .bpw-pixi-overlay button { padding: 6px 8px; color: #aeb9b2; border: 1px solid rgba(92,112,100,.8); border-radius: 4px; background: rgba(15,20,17,.88); font-size: .64rem; }
+.bpw-pixi-overlay button { color: #edb184; cursor: pointer; pointer-events: auto; font-weight: 900; text-transform: uppercase; }
+
 /* Canvas controls and secondary copy remain readable at desktop viewing distance. */
 kbd { font-size: .65rem; }
 .bpw-shortcut-strip span { padding: 8px 10px; font-size: .68rem; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { decodeBlueprint, encodeBlueprint } from "../core/blueprint-codec.ts";
 import {
   blueprintLayoutFamilies,
@@ -32,7 +32,9 @@ import {
 import { profiles } from "../core/data.ts";
 import { SAMPLE_CIRCUIT_BLUEPRINT } from "../core/blueprint-fixtures.ts";
 import { loadLocalFactorioIcons } from "../integrations/factorio-icons.ts";
+import type { BlueprintCamera } from "../core/blueprint-render-model.ts";
 import {
+  createBlueprintRecoveryCheckpoint,
   deleteBlueprintProject,
   listBlueprintProjects,
   loadBlueprintRecovery,
@@ -50,6 +52,7 @@ const categoryLabels: Record<BlueprintEntityCategory, string> = {
 };
 const draftKey = "factorio-ai-companion.blueprint-workspace.generator.v1";
 const iconPathKey = "factorio-ai-companion.factorio-data-path.v1";
+const BlueprintPixiCanvas = lazy(() => import("./BlueprintPixiCanvas.tsx").then((module) => ({ default: module.BlueprintPixiCanvas })));
 const snapMove = (value: number) => Math.round(value);
 const gridLine = (from: Point, to: Point): Point[] => {
   const deltaX = to.x - from.x;
@@ -74,18 +77,16 @@ function categoryFor(name: string): BlueprintEntityCategory {
     ?? (/belt|splitter/.test(name) ? "belt" : /inserter/.test(name) ? "inserter" : /assembling|furnace|chemical|refinery|centrifuge/.test(name) ? "machine" : /pole|substation/.test(name) ? "power" : /pipe|pump|tank/.test(name) ? "fluid" : /chest|robot|roboport/.test(name) ? "logistics" : /rail|train|signal/.test(name) ? "rail" : "other");
 }
 
-function initialHistory(profileId: string): BlueprintWorkspaceHistory {
-  const recovered = loadBlueprintRecovery();
-  return createWorkspaceHistory(recovered?.document ?? createBlankBlueprint(), recovered?.profileId ?? profileId);
-}
-
 interface PendingImport { id: string; text: string }
 interface Point { x: number; y: number }
 
-export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void }) {
-  const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialHistory(initialProfileId));
+export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled, onDirtyChange }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void; onDirtyChange?: (dirty: boolean) => void }) {
+  const [initialRecovery] = useState(() => loadBlueprintRecovery());
+  const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialRecovery?.payload.history ?? createWorkspaceHistory(createBlankBlueprint(), initialProfileId));
   const canvasRef = useRef<SVGSVGElement>(null);
-  const [tool, setTool] = useState("select");
+  const [tool, setTool] = useState(initialRecovery?.payload.workspace.tool ?? "select");
+  const [canvasEngine, setCanvasEngine] = useState<"advanced" | "compatibility">(initialRecovery?.payload.workspace.canvasEngine ?? "compatibility");
+  const [pixiCamera, setPixiCamera] = useState<BlueprintCamera>(initialRecovery?.payload.workspace.camera ?? { x: 0, y: 0, zoom: 1 });
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
@@ -125,13 +126,32 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }, [snapshot]);
   const blocking = reportState.report?.diagnostics.filter((entry) => entry.severity === "error") ?? [];
   const exportReady = Boolean(reportState.report?.roundTrip.semanticallyEquivalent && !blocking.length);
+  const dirty = project ? encodeBlueprint(project.document) !== encodeBlueprint(snapshot.document) : history.past.length > 0 || entities.length > 0;
   const viewWidth = 48 / zoom;
   const viewHeight = 32 / zoom;
   const viewBox = `${pan.x - viewWidth / 2} ${pan.y - viewHeight / 2} ${viewWidth} ${viewHeight}`;
 
   const announce = (message: string, tone: typeof status.tone = "success") => setStatus((current) => ({ message, tone, revision: current.revision + 1 }));
+  const checkpointRecovery = () => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool });
 
-  useEffect(() => { saveBlueprintRecovery(snapshot); }, [snapshot]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => saveBlueprintRecovery(history, { camera: pixiCamera, canvasEngine, tool }), 500);
+    return () => window.clearTimeout(timer);
+  }, [history, pixiCamera, canvasEngine, tool]);
+  useEffect(() => {
+    const timer = window.setInterval(() => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool }), 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [history, pixiCamera, canvasEngine, tool]);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    const warnBeforeClose = (event: BeforeUnloadEvent) => {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeClose);
+    return () => window.removeEventListener("beforeunload", warnBeforeClose);
+  }, [dirty]);
   useEffect(() => { void refreshIcons(true); }, []);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -157,7 +177,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     const onKeyDown = (event: KeyboardEvent) => {
       if (inputElement(event.target)) return;
       const lower = event.key.toLowerCase();
-      if (event.ctrlKey && lower === "n") { event.preventDefault(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint."); return; }
+      if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
       if (event.ctrlKey && lower === "z") { event.preventDefault(); setHistory(event.shiftKey ? redoWorkspace : undoWorkspace); announce(event.shiftKey ? "Redo applied." : "Undo applied."); return; }
       if (event.ctrlKey && lower === "y") { event.preventDefault(); setHistory(redoWorkspace); announce("Redo applied."); return; }
       if (event.ctrlKey && lower === "c" && snapshot.selection.length) { event.preventDefault(); const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} selected ${copied.length === 1 ? "entity" : "entities"}.`); return; }
@@ -189,6 +209,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     announce(`${source} detected. Decoding locally…`, "pending");
     try {
       const decoded = decodeBlueprint(text);
+      checkpointRecovery();
       setHistory((current) => replaceWorkspaceDocument(current, decoded.document));
       setProject(undefined);
       setShowImport(false);
@@ -209,6 +230,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       const targetItemId = family?.targetItemIds[0];
       if (!targetItemId) throw new Error("That layout family is not yet verified for generation.");
       const result = generateBlueprint({ ...request, familyId, targetItemId, targetRatePerMinute: targetRate });
+      checkpointRecovery();
       setHistory((current) => replaceWorkspaceDocument(current, result.document));
       localStorage.setItem(draftKey, familyId);
       setProject(undefined);
@@ -348,16 +370,18 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }
 
   function openProject(record: BlueprintProjectRecord) {
+    checkpointRecovery();
     setHistory((current) => replaceWorkspaceDocument(current, record.document, record.profileId));
     setProject(record);
     announce(`Opened “${record.name}”.`);
   }
 
   return <div className="bpw-page">
+    <header className="page-header bpw-heading-d1"><div><span className="eyebrow">PHASE 8D1 · ADVANCED CANVAS FOUNDATION</span><h1>Blueprint Workspace</h1><p>Render the canonical blueprint through an accelerated Pixi canvas, retain compatibility editing, and recover verified workspace checkpoints after interruption.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
     <header className="page-header bpw-heading"><div><span className="eyebrow">PHASE 8C · RELIABLE VISUAL BLUEPRINT EDITOR</span><h1>Blueprint Workspace</h1><p>Paste to import, build with recognizable local Factorio icons, box-select groups, validate continuously, and export from one recoverable document.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
 
     <section className="content-card bpw-toolbar" aria-label="Blueprint document actions">
-      <button onClick={() => { setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint."); }}>New <kbd>Ctrl+N</kbd></button>
+      <button onClick={() => { checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); }}>New <kbd>Ctrl+N</kbd></button>
       <button className={showImport ? "active" : ""} onClick={() => { setShowImport((value) => !value); announce("Import panel toggled.", "info"); }}>Import</button>
       <button className={showGenerate ? "active" : ""} onClick={() => { setShowGenerate((value) => !value); announce("Generator panel toggled.", "info"); }}>Generate</button>
       <button disabled={!history.past.length} title={!history.past.length ? "No edit is available to undo" : "Undo last edit"} onClick={() => { setHistory(undoWorkspace); announce("Undo applied."); }}>Undo <kbd>Ctrl+Z</kbd></button>
@@ -388,6 +412,9 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       </aside>
 
       <section className="content-card bpw-canvas-card">
+        <div className="bpw-engine-bar"><span>Canvas engine</span><div className="bpw-engine-switch" role="group" aria-label="Canvas renderer"><button className={canvasEngine === "advanced" ? "active" : ""} onClick={() => { setCanvasEngine("advanced"); setTool("select"); announce("Advanced Pixi canvas active. Compatibility editing remains available during this checkpoint.", "info"); }}>Advanced</button><button className={canvasEngine === "compatibility" ? "active" : ""} onClick={() => { setCanvasEngine("compatibility"); announce("Compatibility editor active.", "info"); }}>Compatibility</button></div></div>
+        {canvasEngine === "advanced" && <Suspense fallback={<div className="bpw-pixi-shell"><span className="bpw-pixi-loading">Loading advanced renderer…</span></div>}><BlueprintPixiCanvas entities={entities} selection={snapshot.selection} iconMap={iconMap} camera={pixiCamera} onCameraChange={setPixiCamera} onEntitySelect={(entityNumber, additive) => setHistory((current) => selectWorkspaceEntities(current, additive ? current.present.selection.includes(entityNumber) ? current.present.selection.filter((id) => id !== entityNumber) : [...current.present.selection, entityNumber] : [entityNumber]))} onReady={() => announce("Advanced Pixi renderer ready. Select entities here or switch to Compatibility for Phase 8C editing tools.", "info")} /></Suspense>}
+        <div className={canvasEngine === "compatibility" ? "bpw-compatibility-canvas" : "bpw-compatibility-canvas hidden"}>
         <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected{entityClipboard.length ? ` · ${entityClipboard.length} copied` : ""}</span><button title="Zoom out" onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button title="Zoom in" onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); announce("Canvas centered at 100% zoom.", "info"); }}>Center</button></div>
         <svg ref={canvasRef} className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { placementDrag.current = null; marqueeDrag.current = null; setMarquee(null); }}>
           <defs><pattern id="bpw-grid-small" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="rgba(118,137,151,.2)" strokeWidth=".035" /></pattern><pattern id="bpw-grid-large" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#bpw-grid-small)" /><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(143,164,177,.24)" strokeWidth=".07" /></pattern></defs>
@@ -410,6 +437,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
           {marquee && <rect className="bpw-marquee" x={Math.min(marquee.start.x, marquee.current.x)} y={Math.min(marquee.start.y, marquee.current.y)} width={Math.abs(marquee.current.x - marquee.start.x)} height={Math.abs(marquee.current.y - marquee.start.y)} pointerEvents="none" />}
         </svg>
         <div className="bpw-pan"><span>Pan</span><button onClick={() => setPan((value) => ({ ...value, y: value.y - 4 }))}>↑</button><button onClick={() => setPan((value) => ({ ...value, x: value.x - 4 }))}>←</button><button onClick={() => setPan((value) => ({ ...value, y: value.y + 4 }))}>↓</button><button onClick={() => setPan((value) => ({ ...value, x: value.x + 4 }))}>→</button></div>
+        </div>
       </section>
 
       <aside className="content-card bpw-inspector">

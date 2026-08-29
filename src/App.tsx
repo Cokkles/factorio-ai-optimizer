@@ -54,6 +54,7 @@ export default function App() {
   const [liveCapture, setLiveCapture] = useState<LiveCaptureEnvelope | null>(null);
   const [captureDelivery, setCaptureDelivery] = useState<CaptureDeliveryState>({ state: "idle", requestId: null, detail: "Waiting for an explicit in-game capture request.", attempts: 0 });
   const [pendingBlueprintImport, setPendingBlueprintImport] = useState<{ id: string; text: string } | null>(null);
+  const [workspaceDirty, setWorkspaceDirty] = useState(false);
   const lastCaptureRequest = useRef(localStorage.getItem(handledCaptureKey) ?? "");
   const pendingCaptureRequest = useRef("");
   const bundledCaptureRequest = useRef("");
@@ -143,14 +144,18 @@ export default function App() {
   function failCapture(capture: LiveCaptureEnvelope, message: string) {
     setCaptureDelivery({ state: "failed", requestId: capture.request.requestId, detail: message, attempts: captureAttempts.current });
   }
+  function changeView(next: ViewId) {
+    if (view === "workspace" && next !== "workspace" && workspaceDirty && !window.confirm("Leave Blueprint Workspace? Your recovery draft is safe and will reopen when you return.")) return;
+    setView(next);
+  }
 
   const visibleError = operationError || planState.error;
   const hasRightRail = view === "planner";
   return <div className={`app-shell density-${density} ${!hasRightRail ? "without-companion" : ""}`}>
-    <Sidebar active={view} onChange={setView} />
+    <Sidebar active={view} onChange={changeView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} onDensityChange={handleDensity} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} pendingImport={pendingBlueprintImport} onPendingImportHandled={(id) => setPendingBlueprintImport((current) => current?.id === id ? null : current)} />}{view === "live" && <LiveCompanion capture={liveCapture} delivery={captureDelivery} onCaptureAccepted={(capture) => void acceptCapture(capture)} onCaptureFailed={failCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} onRequestChange={changeRequest} onSave={handleSave} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} pendingImport={pendingBlueprintImport} onPendingImportHandled={(id) => setPendingBlueprintImport((current) => current?.id === id ? null : current)} onDirtyChange={setWorkspaceDirty} />}{view === "live" && <LiveCompanion capture={liveCapture} delivery={captureDelivery} onCaptureAccepted={(capture) => void acceptCapture(capture)} onCaptureFailed={failCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "ratios" && <RatioLab profileId={request.profileId} />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {view === "planner" && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
   </div>;

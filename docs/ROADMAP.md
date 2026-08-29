@@ -57,6 +57,9 @@ does not imply the entire future subsystem is finished.
 | 8A | Blueprint Workspace | Acceptance candidate |
 | 8B | Live companion workflow | Acceptance candidate |
 | 8C | Reliability and editor usability | Acceptance candidate |
+| 8D1 | Advanced canvas and recovery foundation | Automated acceptance candidate |
+| 8D2 | Factorio-style construction controls | Planned |
+| 8D3 | Named blueprint library and workspace scaling | Planned |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -126,10 +129,20 @@ undo/redo, generation, live diagnostics, gated export, and local project
 checkpoints. Books and planners remain losslessly importable, analyzable,
 savable, and exportable while canvas mutation stays explicitly unsupported.
 
+## Phase 8D1 delivered scope
+
+Version `0.8.3` adds an accelerated PixiJS renderer driven by the existing
+canonical blueprint document, footprint-aware sprites and labelled fallbacks,
+camera fit/pan/zoom, shared selection, and an explicit Phase 8C compatibility
+fallback. Recovery now uses integrity-checked candidate/current/previous
+records, bounded undo history, five-minute and pre-replacement checkpoints,
+camera/tool restoration, and unsaved-navigation protection.
+
 ## Next deliverable
 
-After Phase 8 acceptance, Phase 9 introduces conservative bottleneck detection
-and suppressible alerts using the retained evidence/session foundation.
+Phase 8D2 moves Factorio-style construction controls onto the advanced canvas.
+Phase 9 follows the completed Blueprint Studio checkpoints with conservative
+bottleneck detection and suppressible alerts.
 Installer signing and full prototype import remain parallel tracks.
 
 ## Phase 8B delivered scope

@@ -12,6 +12,7 @@ test("render model preserves world coordinates, selection, rotation, and safe fa
   const model = createBlueprintRenderModel(entities, [1], { "assembling-machine-2": "data:image/png;base64,test" });
   assert.equal(model[0]?.selected, true);
   assert.equal(model[0]?.width, 3);
+  assert.equal(model[0]?.footprintWidth, 3);
   assert.equal(model[0]?.rotation, Math.PI / 2);
   assert.equal(model[0]?.iconUrl, "data:image/png;base64,test");
   assert.equal(model[1]?.label, "Modded Widget");

@@ -1,13 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
+import {
+  Application,
+  Container,
+  Graphics,
+  Sprite,
+  Text,
+  Texture,
+} from "pixi.js";
+import {
+  createDragPlacements,
+  mergeEditorSelection,
+  selectionInMarquee,
+  type EditorPlacement,
+  type EditorPoint,
+} from "../core/blueprint-editor-interactions.ts";
 import {
   blueprintRenderBounds,
   createBlueprintRenderModel,
   fitBlueprintCamera,
   type BlueprintCamera,
-  type BlueprintRenderEntity
+  type BlueprintRenderEntity,
 } from "../core/blueprint-render-model.ts";
-import type { BlueprintEntity, BlueprintEntityCategory } from "../core/blueprint-types.ts";
+import type {
+  BlueprintEntity,
+  BlueprintEntityCategory,
+} from "../core/blueprint-types.ts";
 
 const TILE = 32;
 const categoryColors: Record<BlueprintEntityCategory, number> = {
@@ -19,21 +36,54 @@ const categoryColors: Record<BlueprintEntityCategory, number> = {
   rail: 0xa19586,
   logistics: 0xb178ca,
   defense: 0xcc6860,
-  other: 0x79817d
+  other: 0x79817d,
 };
 
 interface PixiRuntime {
   app: Application;
   world: Container;
 }
+type Interaction =
+  | {
+      kind: "pan";
+      pointerId: number;
+      screen: EditorPoint;
+      camera: BlueprintCamera;
+    }
+  | {
+      kind: "place";
+      pointerId: number;
+      start: EditorPoint;
+      current: EditorPoint;
+    }
+  | {
+      kind: "marquee";
+      pointerId: number;
+      start: EditorPoint;
+      current: EditorPoint;
+      base: number[];
+      additive: boolean;
+    }
+  | {
+      kind: "move";
+      pointerId: number;
+      start: EditorPoint;
+      current: EditorPoint;
+      ids: number[];
+    };
 
 export interface BlueprintPixiCanvasProps {
   entities: readonly BlueprintEntity[];
   selection: readonly number[];
   iconMap: Readonly<Record<string, string>>;
   camera: BlueprintCamera;
+  tool: string;
+  focused: boolean;
   onCameraChange: (camera: BlueprintCamera) => void;
-  onEntitySelect?: (entityNumber: number, additive: boolean) => void;
+  onSelectionChange: (selection: number[]) => void;
+  onPlace: (placements: EditorPlacement[]) => void;
+  onMove: (ids: number[], deltaX: number, deltaY: number) => void;
+  onFocusChange: (focused: boolean) => void;
   onReady?: () => void;
 }
 
@@ -44,63 +94,148 @@ function drawGrid(world: Container, model: readonly BlueprintRenderEntity[]) {
   const minY = Math.floor(Math.min(bounds?.minY ?? -15, -15) - 20);
   const maxY = Math.ceil(Math.max(bounds?.maxY ?? 15, 15) + 20);
   const grid = new Graphics();
-  for (let x = minX; x <= maxX; x++) grid.moveTo(x * TILE, minY * TILE).lineTo(x * TILE, maxY * TILE);
-  for (let y = minY; y <= maxY; y++) grid.moveTo(minX * TILE, y * TILE).lineTo(maxX * TILE, y * TILE);
-  grid.stroke({ color: 0x71808a, width: 1, alpha: .18 });
-  grid.moveTo(0, minY * TILE).lineTo(0, maxY * TILE).moveTo(minX * TILE, 0).lineTo(maxX * TILE, 0);
-  grid.stroke({ color: 0xde995e, width: 2, alpha: .36 });
-  grid.eventMode = "none";
+  for (let x = minX; x <= maxX; x++)
+    grid.moveTo(x * TILE, minY * TILE).lineTo(x * TILE, maxY * TILE);
+  for (let y = minY; y <= maxY; y++)
+    grid.moveTo(minX * TILE, y * TILE).lineTo(maxX * TILE, y * TILE);
+  grid.stroke({ color: 0x71808a, width: 1, alpha: 0.18 });
+  grid
+    .moveTo(0, minY * TILE)
+    .lineTo(0, maxY * TILE)
+    .moveTo(minX * TILE, 0)
+    .lineTo(maxX * TILE, 0);
+  grid.stroke({ color: 0xde995e, width: 2, alpha: 0.36 });
   world.addChild(grid);
 }
 
-function drawEntity(entity: BlueprintRenderEntity, onSelect?: BlueprintPixiCanvasProps["onEntitySelect"]): Container {
+function drawEntity(
+  entity: BlueprintRenderEntity,
+  offset: EditorPoint = { x: 0, y: 0 },
+  alpha = 1,
+): Container {
   const container = new Container();
-  container.position.set(entity.x * TILE, entity.y * TILE);
+  container.position.set(
+    (entity.x + offset.x) * TILE,
+    (entity.y + offset.y) * TILE,
+  );
   container.rotation = entity.rotation;
-  container.eventMode = onSelect ? "static" : "none";
-  container.cursor = onSelect ? "pointer" : "default";
-
+  container.alpha = alpha;
   const width = entity.width * TILE;
   const height = entity.height * TILE;
   const body = new Graphics()
-    .roundRect(-width / 2, -height / 2, width, height, Math.min(7, TILE * .18))
-    .fill({ color: categoryColors[entity.category], alpha: entity.iconUrl ? .38 : .88 })
-    .stroke({ color: entity.selected ? 0xffefbf : 0xd9dfda, width: entity.selected ? 4 : 1.5, alpha: entity.selected ? 1 : .55 });
+    .roundRect(-width / 2, -height / 2, width, height, Math.min(7, TILE * 0.18))
+    .fill({
+      color: categoryColors[entity.category],
+      alpha: entity.iconUrl ? 0.38 : 0.88,
+    })
+    .stroke({
+      color: entity.selected ? 0xffefbf : 0xd9dfda,
+      width: entity.selected ? 4 : 1.5,
+      alpha: entity.selected ? 1 : 0.55,
+    });
   container.addChild(body);
-
   if (entity.iconUrl) {
     const sprite = new Sprite(Texture.from(entity.iconUrl));
-    sprite.anchor.set(.5);
-    const scale = Math.min((width - 6) / Math.max(1, sprite.texture.width), (height - 6) / Math.max(1, sprite.texture.height));
-    sprite.scale.set(scale);
+    sprite.anchor.set(0.5);
+    sprite.scale.set(
+      Math.min(
+        (width - 6) / Math.max(1, sprite.texture.width),
+        (height - 6) / Math.max(1, sprite.texture.height),
+      ),
+    );
     container.addChild(sprite);
   } else {
-    const text = new Text({ text: entity.label.slice(0, 2).toUpperCase(), style: { fill: 0xfff3e6, fontFamily: "Arial", fontSize: Math.max(11, Math.min(22, width * .28)), fontWeight: "700" } });
-    text.anchor.set(.5);
+    const text = new Text({
+      text: entity.label.slice(0, 2).toUpperCase(),
+      style: {
+        fill: 0xfff3e6,
+        fontFamily: "Arial",
+        fontSize: Math.max(11, Math.min(22, width * 0.28)),
+        fontWeight: "700",
+      },
+    });
+    text.anchor.set(0.5);
     container.addChild(text);
   }
-
-  const direction = new Graphics().moveTo(0, -height * .42).lineTo(0, -height * .12).stroke({ color: 0xffdf75, width: 3, alpha: .95 });
-  direction.poly([-5, -height * .33, 0, -height * .46, 5, -height * .33]).fill({ color: 0xffdf75, alpha: .95 });
+  const direction = new Graphics()
+    .moveTo(0, -height * 0.42)
+    .lineTo(0, -height * 0.12)
+    .stroke({ color: 0xffdf75, width: 3, alpha: 0.95 });
+  direction
+    .poly([-5, -height * 0.33, 0, -height * 0.46, 5, -height * 0.33])
+    .fill({ color: 0xffdf75, alpha: 0.95 });
   container.addChild(direction);
-  if (onSelect) container.on("pointertap", (event) => onSelect(entity.entityNumber, event.shiftKey));
   return container;
 }
 
-export function BlueprintPixiCanvas({ entities, selection, iconMap, camera, onCameraChange, onEntitySelect, onReady }: BlueprintPixiCanvasProps) {
+function worldPoint(
+  host: HTMLElement,
+  camera: BlueprintCamera,
+  clientX: number,
+  clientY: number,
+): EditorPoint {
+  const bounds = host.getBoundingClientRect();
+  return {
+    x:
+      camera.x +
+      (clientX - bounds.left - bounds.width / 2) / (TILE * camera.zoom),
+    y:
+      camera.y +
+      (clientY - bounds.top - bounds.height / 2) / (TILE * camera.zoom),
+  };
+}
+
+function hitEntity(
+  model: readonly BlueprintRenderEntity[],
+  point: EditorPoint,
+): BlueprintRenderEntity | undefined {
+  return [...model]
+    .reverse()
+    .find(
+      (entity) =>
+        Math.abs(point.x - entity.x) <= entity.footprintWidth / 2 &&
+        Math.abs(point.y - entity.y) <= entity.footprintHeight / 2,
+    );
+}
+
+export function BlueprintPixiCanvas({
+  entities,
+  selection,
+  iconMap,
+  camera,
+  tool,
+  focused,
+  onCameraChange,
+  onSelectionChange,
+  onPlace,
+  onMove,
+  onFocusChange,
+  onReady,
+}: BlueprintPixiCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<PixiRuntime | null>(null);
   const cameraRef = useRef(camera);
-  const dragRef = useRef<null | { pointerId: number; x: number; y: number; camera: BlueprintCamera }>(null);
+  const interactionRef = useRef<Interaction | null>(null);
+  const [interaction, setInteraction] = useState<Interaction | null>(null);
   const [ready, setReady] = useState(false);
-  const model = useMemo(() => createBlueprintRenderModel(entities, selection, iconMap), [entities, selection, iconMap]);
+  const model = useMemo(
+    () => createBlueprintRenderModel(entities, selection, iconMap),
+    [entities, selection, iconMap],
+  );
 
   const applyCamera = (next: BlueprintCamera) => {
     cameraRef.current = next;
     const runtime = runtimeRef.current;
     if (!runtime) return;
     runtime.world.scale.set(next.zoom);
-    runtime.world.position.set(runtime.app.screen.width / 2 - next.x * TILE * next.zoom, runtime.app.screen.height / 2 - next.y * TILE * next.zoom);
+    runtime.world.position.set(
+      runtime.app.screen.width / 2 - next.x * TILE * next.zoom,
+      runtime.app.screen.height / 2 - next.y * TILE * next.zoom,
+    );
+  };
+  const updateInteraction = (next: Interaction | null) => {
+    interactionRef.current = next;
+    setInteraction(next);
   };
 
   useEffect(() => {
@@ -108,16 +243,27 @@ export function BlueprintPixiCanvas({ entities, selection, iconMap, camera, onCa
     if (!host) return;
     let disposed = false;
     const app = new Application();
-    void app.init({ resizeTo: host, background: 0x0f1512, antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1) }).then(() => {
-      if (disposed) { app.destroy(true); return; }
-      host.appendChild(app.canvas);
-      const world = new Container();
-      app.stage.addChild(world);
-      runtimeRef.current = { app, world };
-      applyCamera(cameraRef.current);
-      setReady(true);
-      onReady?.();
-    });
+    void app
+      .init({
+        resizeTo: host,
+        background: 0x0f1512,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(2, window.devicePixelRatio || 1),
+      })
+      .then(() => {
+        if (disposed) {
+          app.destroy(true);
+          return;
+        }
+        host.appendChild(app.canvas);
+        const world = new Container();
+        app.stage.addChild(world);
+        runtimeRef.current = { app, world };
+        applyCamera(cameraRef.current);
+        setReady(true);
+        onReady?.();
+      });
     return () => {
       disposed = true;
       runtimeRef.current = null;
@@ -125,23 +271,87 @@ export function BlueprintPixiCanvas({ entities, selection, iconMap, camera, onCa
     };
   }, []);
 
-  useEffect(() => { applyCamera(camera); }, [camera]);
+  useEffect(() => {
+    applyCamera(camera);
+  }, [camera]);
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime || !ready) return;
-    runtime.world.removeChildren().forEach((child) => child.destroy({ children: true }));
+    runtime.world
+      .removeChildren()
+      .forEach((child) => child.destroy({ children: true }));
     drawGrid(runtime.world, model);
-    for (const entity of model) runtime.world.addChild(drawEntity(entity, onEntitySelect));
+    const moveOffset =
+      interaction?.kind === "move"
+        ? {
+            x: Math.round(interaction.current.x - interaction.start.x),
+            y: Math.round(interaction.current.y - interaction.start.y),
+          }
+        : { x: 0, y: 0 };
+    for (const entity of model)
+      runtime.world.addChild(
+        drawEntity(
+          entity,
+          interaction?.kind === "move" &&
+            interaction.ids.includes(entity.entityNumber)
+            ? moveOffset
+            : undefined,
+        ),
+      );
+    if (interaction?.kind === "place") {
+      for (const placement of createDragPlacements(
+        tool,
+        interaction.start,
+        interaction.current,
+      )) {
+        const source = createBlueprintRenderModel(
+          [
+            {
+              entity_number: -1,
+              name: tool,
+              position: { x: placement.x, y: placement.y },
+              direction: placement.direction,
+            },
+          ],
+          [],
+          iconMap,
+        )[0];
+        if (source) runtime.world.addChild(drawEntity(source, undefined, 0.58));
+      }
+    }
+    if (interaction?.kind === "marquee") {
+      const minX = Math.min(interaction.start.x, interaction.current.x) * TILE;
+      const minY = Math.min(interaction.start.y, interaction.current.y) * TILE;
+      const width =
+        Math.abs(interaction.start.x - interaction.current.x) * TILE;
+      const height =
+        Math.abs(interaction.start.y - interaction.current.y) * TILE;
+      runtime.world.addChild(
+        new Graphics()
+          .rect(minX, minY, width, height)
+          .fill({ color: 0x63aedd, alpha: 0.18 })
+          .stroke({
+            color: 0x75c3ee,
+            width: 2 / cameraRef.current.zoom,
+            alpha: 0.95,
+          }),
+      );
+    }
     applyCamera(cameraRef.current);
-  }, [model, ready, onEntitySelect]);
+  }, [model, ready, interaction, tool, iconMap]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      const next = { ...cameraRef.current, zoom: Math.max(.2, Math.min(3, cameraRef.current.zoom * (event.deltaY > 0 ? .9 : 1.1))) };
-      onCameraChange(next);
+      onCameraChange({
+        ...cameraRef.current,
+        zoom: Math.max(
+          0.2,
+          Math.min(3, cameraRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1.1)),
+        ),
+      });
     };
     host.addEventListener("wheel", wheel, { passive: false });
     return () => host.removeEventListener("wheel", wheel);
@@ -149,31 +359,153 @@ export function BlueprintPixiCanvas({ entities, selection, iconMap, camera, onCa
 
   const fit = () => {
     const host = hostRef.current;
-    if (!host) return;
-    onCameraChange(fitBlueprintCamera(blueprintRenderBounds(model), host.clientWidth, host.clientHeight, TILE));
+    if (host)
+      onCameraChange(
+        fitBlueprintCamera(
+          blueprintRenderBounds(model),
+          host.clientWidth,
+          host.clientHeight,
+          TILE,
+        ),
+      );
   };
 
-  return <div className="bpw-pixi-shell">
+  return (
     <div
-      ref={hostRef}
-      className="bpw-pixi-canvas"
-      role="application"
-      aria-label={`Advanced blueprint canvas with ${entities.length} entities`}
-      onPointerDown={(event) => {
-        if (event.button !== 1 && !(event.button === 0 && event.altKey)) return;
-        event.preventDefault();
-        dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, camera: cameraRef.current };
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        const drag = dragRef.current;
-        if (!drag || drag.pointerId !== event.pointerId) return;
-        onCameraChange({ ...drag.camera, x: drag.camera.x - (event.clientX - drag.x) / (TILE * drag.camera.zoom), y: drag.camera.y - (event.clientY - drag.y) / (TILE * drag.camera.zoom) });
-      }}
-      onPointerUp={(event) => { if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null; }}
-      onPointerCancel={() => { dragRef.current = null; }}
-    />
-    {!ready && <span className="bpw-pixi-loading">Starting advanced renderer…</span>}
-    <div className="bpw-pixi-overlay"><span>Alt-drag or middle-drag to pan · wheel to zoom</span><button onClick={fit}>Fit blueprint</button></div>
-  </div>;
+      className={`bpw-pixi-shell ${focused ? "focused" : ""} ${tool === "select" ? "selecting" : "placing"}`}
+    >
+      <div
+        id="bpw-advanced-blueprint-canvas"
+        ref={hostRef}
+        className="bpw-pixi-canvas"
+        role="application"
+        aria-label={`Advanced blueprint canvas with ${entities.length} entities. ${focused ? "Editor shortcuts active." : "Click to activate editor shortcuts."}`}
+        tabIndex={0}
+        onFocus={() => onFocusChange(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.parentElement?.contains(event.relatedTarget))
+            onFocusChange(false);
+        }}
+        onPointerDown={(event) => {
+          event.currentTarget.focus();
+          const activeCamera = cameraRef.current;
+          if (event.button === 1 || (event.button === 0 && event.altKey)) {
+            event.preventDefault();
+            updateInteraction({
+              kind: "pan",
+              pointerId: event.pointerId,
+              screen: { x: event.clientX, y: event.clientY },
+              camera: activeCamera,
+            });
+          } else if (event.button === 0) {
+            const point = worldPoint(
+              event.currentTarget,
+              activeCamera,
+              event.clientX,
+              event.clientY,
+            );
+            if (tool !== "select")
+              updateInteraction({
+                kind: "place",
+                pointerId: event.pointerId,
+                start: point,
+                current: point,
+              });
+            else {
+              const hit = hitEntity(model, point);
+              if (hit) {
+                const next = event.shiftKey
+                  ? mergeEditorSelection(selection, [hit.entityNumber], true)
+                  : selection.includes(hit.entityNumber)
+                    ? [...selection]
+                    : [hit.entityNumber];
+                onSelectionChange(next);
+                if (next.includes(hit.entityNumber))
+                  updateInteraction({
+                    kind: "move",
+                    pointerId: event.pointerId,
+                    start: point,
+                    current: point,
+                    ids: next,
+                  });
+              } else
+                updateInteraction({
+                  kind: "marquee",
+                  pointerId: event.pointerId,
+                  start: point,
+                  current: point,
+                  base: [...selection],
+                  additive: event.shiftKey,
+                });
+            }
+          }
+          if (interactionRef.current)
+            event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const active = interactionRef.current;
+          if (!active || active.pointerId !== event.pointerId) return;
+          if (active.kind === "pan")
+            onCameraChange({
+              ...active.camera,
+              x:
+                active.camera.x -
+                (event.clientX - active.screen.x) / (TILE * active.camera.zoom),
+              y:
+                active.camera.y -
+                (event.clientY - active.screen.y) / (TILE * active.camera.zoom),
+            });
+          else
+            updateInteraction({
+              ...active,
+              current: worldPoint(
+                event.currentTarget,
+                cameraRef.current,
+                event.clientX,
+                event.clientY,
+              ),
+            });
+        }}
+        onPointerUp={(event) => {
+          const active = interactionRef.current;
+          if (!active || active.pointerId !== event.pointerId) return;
+          if (active.kind === "place")
+            onPlace(createDragPlacements(tool, active.start, active.current));
+          if (active.kind === "move") {
+            const deltaX = Math.round(active.current.x - active.start.x);
+            const deltaY = Math.round(active.current.y - active.start.y);
+            if (deltaX || deltaY) onMove(active.ids, deltaX, deltaY);
+          }
+          if (active.kind === "marquee") {
+            const boxed = selectionInMarquee(
+              model.map((entity) => ({
+                entityNumber: entity.entityNumber,
+                x: entity.x,
+                y: entity.y,
+              })),
+              active.start,
+              active.current,
+            );
+            onSelectionChange(
+              mergeEditorSelection(active.base, boxed, active.additive),
+            );
+          }
+          updateInteraction(null);
+        }}
+        onPointerCancel={() => updateInteraction(null)}
+      />
+      {!ready && (
+        <span className="bpw-pixi-loading">Starting advanced renderer…</span>
+      )}
+      <div className="bpw-pixi-overlay">
+        <span>
+          {focused
+            ? "Editor shortcuts active"
+            : "Click canvas to activate shortcuts"}{" "}
+          · Alt/middle-drag pans · wheel zooms
+        </span>
+        <button onClick={fit}>Fit blueprint</button>
+      </div>
+    </div>
+  );
 }

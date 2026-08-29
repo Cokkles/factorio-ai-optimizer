@@ -11,6 +11,7 @@ import {
   deleteWorkspaceEntities,
   duplicateWorkspaceEntities,
   entityNumbersInBounds,
+  flipWorkspaceEntities,
   moveWorkspaceEntities,
   pasteWorkspaceEntities,
   redoWorkspace,
@@ -41,6 +42,22 @@ test("blank workspace supports placement, selection, move, rotate, update, dupli
   assert.deepEqual(history.present.document, beforeDelete.present.document);
   history = redoWorkspace(history);
   assert.equal(history.present.document.blueprint?.entities?.length, 1);
+});
+
+test("selection flip mirrors positions and directions around its center", () => {
+  let history = createWorkspaceHistory(createBlankBlueprint(), "factorio-2-base");
+  history = applyWorkspaceEdit(history, (snapshot) => addWorkspaceEntity(snapshot, { name: "transport-belt", x: .5, y: .5, direction: 4 }));
+  history = applyWorkspaceEdit(history, (snapshot) => addWorkspaceEntity(snapshot, { name: "transport-belt", x: 2.5, y: 2.5, direction: 0 }));
+  const horizontal = flipWorkspaceEntities(history.present, [1, 2], "horizontal");
+  assert.deepEqual(horizontal.document.blueprint?.entities?.map((entity) => [entity.position.x, entity.position.y, entity.direction]), [
+    [2.5, .5, 12],
+    [.5, 2.5, 0]
+  ]);
+  const vertical = flipWorkspaceEntities(history.present, [1, 2], "vertical");
+  assert.deepEqual(vertical.document.blueprint?.entities?.map((entity) => [entity.position.x, entity.position.y, entity.direction]), [
+    [.5, 2.5, 4],
+    [2.5, .5, 8]
+  ]);
 });
 
 test("workspace analysis reuses the Phase 4 validation engine", () => {

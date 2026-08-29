@@ -18,6 +18,7 @@ import {
   deleteWorkspaceEntities,
   duplicateWorkspaceEntities,
   entityNumbersInBounds,
+  flipWorkspaceEntities,
   moveWorkspaceEntities,
   pasteWorkspaceEntities,
   redoWorkspace,
@@ -33,6 +34,7 @@ import { profiles } from "../core/data.ts";
 import { SAMPLE_CIRCUIT_BLUEPRINT } from "../core/blueprint-fixtures.ts";
 import { loadLocalFactorioIcons } from "../integrations/factorio-icons.ts";
 import type { BlueprintCamera } from "../core/blueprint-render-model.ts";
+import type { EditorPlacement } from "../core/blueprint-editor-interactions.ts";
 import {
   createBlueprintRecoveryCheckpoint,
   deleteBlueprintProject,
@@ -85,8 +87,10 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialRecovery?.payload.history ?? createWorkspaceHistory(createBlankBlueprint(), initialProfileId));
   const canvasRef = useRef<SVGSVGElement>(null);
   const [tool, setTool] = useState(initialRecovery?.payload.workspace.tool ?? "select");
-  const [canvasEngine, setCanvasEngine] = useState<"advanced" | "compatibility">(initialRecovery?.payload.workspace.canvasEngine ?? "compatibility");
+  const [canvasEngine, setCanvasEngine] = useState<"advanced" | "compatibility">(initialRecovery?.payload.workspace.canvasEngine ?? "advanced");
   const [pixiCamera, setPixiCamera] = useState<BlueprintCamera>(initialRecovery?.payload.workspace.camera ?? { x: 0, y: 0, zoom: 1 });
+  const [editorFocused, setEditorFocused] = useState(false);
+  const [showBuildMenu, setShowBuildMenu] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
@@ -175,15 +179,23 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && showBuildMenu) { event.preventDefault(); closeBuildMenu(); announce("Build menu closed.", "info"); return; }
       if (inputElement(event.target)) return;
       const lower = event.key.toLowerCase();
+      if (canvasEngine === "advanced" && !editorFocused) return;
+      if (lower === "e" && !event.ctrlKey && editable) { event.preventDefault(); setShowBuildMenu((value) => !value); announce("Factorio-style build menu toggled.", "info"); return; }
       if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
+      if (event.ctrlKey && lower === "s") { event.preventDefault(); saveProject(); return; }
       if (event.ctrlKey && lower === "z") { event.preventDefault(); setHistory(event.shiftKey ? redoWorkspace : undoWorkspace); announce(event.shiftKey ? "Redo applied." : "Undo applied."); return; }
       if (event.ctrlKey && lower === "y") { event.preventDefault(); setHistory(redoWorkspace); announce("Redo applied."); return; }
+      if (event.ctrlKey && event.shiftKey && lower === "c") { event.preventDefault(); void exportBlueprint(); return; }
       if (event.ctrlKey && lower === "c" && snapshot.selection.length) { event.preventDefault(); const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} selected ${copied.length === 1 ? "entity" : "entities"}.`); return; }
+      if (event.ctrlKey && lower === "c" && !snapshot.selection.length) { event.preventDefault(); void exportBlueprint(); return; }
       if (event.ctrlKey && lower === "v" && entityClipboard.length) { event.preventDefault(); edit((current) => pasteWorkspaceEntities(current, entityClipboard), `Pasted ${entityClipboard.length} ${entityClipboard.length === 1 ? "entity" : "entities"}.`); return; }
       if ((event.key === "Delete" || event.key === "Backspace") && snapshot.selection.length) { event.preventDefault(); edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned."); return; }
       if (lower === "r" && snapshot.selection.length) { event.preventDefault(); edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise."); return; }
+      if (lower === "f" && snapshot.selection.length) { event.preventDefault(); edit((current) => flipWorkspaceEntities(current, snapshot.selection, "horizontal"), "Selection flipped horizontally."); return; }
+      if (lower === "g" && snapshot.selection.length) { event.preventDefault(); edit((current) => flipWorkspaceEntities(current, snapshot.selection, "vertical"), "Selection flipped vertically."); return; }
       if (event.key.startsWith("Arrow") && snapshot.selection.length) {
         event.preventDefault();
         const distance = event.shiftKey ? 5 : 1;
@@ -191,13 +203,19 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
         edit((current) => moveWorkspaceEntities(current, snapshot.selection, delta[0]!, delta[1]!), `Selection nudged ${distance} tile${distance === 1 ? "" : "s"}.`);
         return;
       }
-      if (event.key === "Escape") { setTool("select"); setHistory((current) => selectWorkspaceEntities(current, [])); announce("Select tool active; selection cleared.", "info"); return; }
+      if (event.key === "Escape") {
+        if (tool !== "select") { setTool("select"); announce("Placement cancelled; select tool active.", "info"); return; }
+        setEditorFocused(false);
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        announce("Editor shortcuts released. Click the canvas to reactivate them.", "info");
+        return;
+      }
       const shortcut = lower === "v" ? "select" : vanillaEntityCatalogue.find((item) => item.shortcut?.toLowerCase() === lower)?.name;
       if (shortcut && editable) { event.preventDefault(); setTool(shortcut); announce(`${shortcut === "select" ? "Select" : title(shortcut)} tool active.`, "info"); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [snapshot, entityClipboard, editable]);
+  }, [snapshot, entityClipboard, editable, editorFocused, canvasEngine, showBuildMenu, tool]);
 
   function edit(operation: Parameters<typeof applyWorkspaceEdit>[1], message: string) {
     try { setHistory((current) => applyWorkspaceEdit(current, operation)); announce(message); }
@@ -376,8 +394,29 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     announce(`Opened “${record.name}”.`);
   }
 
+  function placeOnAdvancedCanvas(placements: EditorPlacement[]) {
+    if (!placements.length || tool === "select") return;
+    edit(
+      (current) => placements.reduce((next, placement) => addWorkspaceEntity(next, {
+        name: tool,
+        x: placement.x,
+        y: placement.y,
+        direction: placement.direction
+      }), current),
+      placements.length === 1
+        ? `${title(tool)} placed.`
+        : `${placements.length} ${title(tool)} entities placed in one undoable drag.`
+    );
+  }
+
+  function closeBuildMenu() {
+    setShowBuildMenu(false);
+    setEditorFocused(true);
+    window.requestAnimationFrame(() => document.getElementById("bpw-advanced-blueprint-canvas")?.focus());
+  }
+
   return <div className="bpw-page">
-    <header className="page-header bpw-heading-d1"><div><span className="eyebrow">PHASE 8D1 · ADVANCED CANVAS FOUNDATION</span><h1>Blueprint Workspace</h1><p>Render the canonical blueprint through an accelerated Pixi canvas, retain compatibility editing, and recover verified workspace checkpoints after interruption.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
+    <header className="page-header bpw-heading-d1"><div><span className="eyebrow">PHASE 8D2 · FACTORIO-STYLE CONSTRUCTION CONTROLS</span><h1>Blueprint Workspace</h1><p>Build directly on the accelerated canvas with scoped shortcuts, drag placement, marquee selection, group editing, and a familiar build menu while retaining the compatibility editor.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
     <header className="page-header bpw-heading"><div><span className="eyebrow">PHASE 8C · RELIABLE VISUAL BLUEPRINT EDITOR</span><h1>Blueprint Workspace</h1><p>Paste to import, build with recognizable local Factorio icons, box-select groups, validate continuously, and export from one recoverable document.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
 
     <section className="content-card bpw-toolbar" aria-label="Blueprint document actions">
@@ -395,7 +434,16 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     {showImport && <section className="content-card bpw-popover"><div className="card-heading"><div><span className="eyebrow">LOCAL IMPORT</span><h2>Paste a Factorio string</h2></div><span>Auto-opens from any page</span></div><label>Blueprint exchange string or JSON<textarea autoFocus value={importDraft} spellCheck={false} onChange={(event) => setImportDraft(event.target.value)} rows={5} placeholder="Paste a Factorio string beginning with 0…" /></label><div><button className="save-button" disabled={busy === "import" || !importDraft.trim()} onClick={() => importBlueprintText(importDraft)}>{busy === "import" ? "Opening…" : "Open blueprint"}</button><button className="secondary-button" onClick={() => { const fixture = encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT); setImportDraft(fixture); announce("Safe fixture loaded. Select Open blueprint to inspect it.", "info"); }}>Load safe fixture</button><button className="secondary-button" onClick={() => { setImportDraft(""); announce("Import field cleared.", "info"); }}>Clear</button></div></section>}
     {showGenerate && <section className="content-card bpw-generate"><label>Verified layout<select value={familyId} onChange={(event) => setFamilyId(event.target.value as BlueprintLayoutFamilyId)}>{blueprintLayoutFamilies.map((family) => <option key={family.id} value={family.id} disabled={family.status !== "verified"}>{family.name}{family.status !== "verified" ? " · planned" : ""}</option>)}</select></label><label>Target per minute<input type="number" min="1" max="1000000000" value={targetRate} onChange={(event) => setTargetRate(Number(event.target.value))} /></label><button className="save-button" disabled={busy === "generate"} onClick={generate}>{busy === "generate" ? "Generating…" : "Generate into workspace"}</button></section>}
 
-    <section className="bpw-shortcut-strip" aria-label="Editor shortcuts"><span><kbd>V</kbd> Select</span><span>Drag empty grid · box select</span><span><kbd>Shift</kbd> add/remove</span><span>Drag selected · move group</span><span><kbd>R</kbd> Rotate</span><span><kbd>Del</kbd> Delete</span><span><kbd>Ctrl+C / V</kbd> Copy / paste</span><span><kbd>Arrows</kbd> Nudge</span></section>
+    <section className="bpw-shortcut-strip" aria-label="Editor shortcuts"><span className={editorFocused ? "active" : ""}>{editorFocused ? "Canvas shortcuts active" : "Click canvas for shortcuts"}</span><span><kbd>E</kbd> Build menu</span><span><kbd>V</kbd> Select</span><span>Drag empty grid · box select</span><span><kbd>Shift</kbd> add/remove</span><span>Drag selected · move group</span><span><kbd>R</kbd> Rotate</span><span><kbd>F / G</kbd> Flip</span><span><kbd>Del</kbd> Delete</span><span><kbd>Ctrl+C / V</kbd> Copy / paste</span><span><kbd>Arrows</kbd> Nudge</span><span><kbd>Esc</kbd> Cancel / release</span></section>
+
+    {showBuildMenu && canvasEngine === "advanced" && <section className="content-card bpw-build-menu" role="dialog" aria-modal="false" aria-label="Factorio-style entity build menu">
+      <div className="card-heading"><div><span className="eyebrow">BUILD MENU</span><h2>Choose an entity</h2></div><button className="ghost-button" onClick={closeBuildMenu} aria-label="Close build menu">Close <kbd>Esc</kbd></button></div>
+      <label className="bpw-search"><span>Find an entity</span><input autoFocus value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
+      <div className="bpw-category-tabs" aria-label="Entity categories"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
+      <div className="bpw-build-grid">{visiblePalette.map((item) => <button key={item.name} disabled={!editable} className={tool === item.name ? "active" : ""} title={`${item.label} · ${item.name}`} onClick={() => { setTool(item.name); closeBuildMenu(); announce(`${item.label} tool active. Click or drag on the canvas to build.`, "info"); }}>{iconMap[item.name] ? <img src={iconMap[item.name]} alt="" /> : <span className="bpw-fallback-icon" style={{ background: colors[item.category] }}>{item.label.slice(0, 2).toUpperCase()}</span>}<span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button>)}</div>
+      {!visiblePalette.length && <p className="bpw-empty">No entities match the current filters.</p>}
+      <p className="bpw-build-menu-help">Choosing an item closes this menu and restores canvas focus. Escape always provides a path back to normal app shortcuts.</p>
+    </section>}
 
     <div className="bpw-layout">
       <aside className={`content-card bpw-palette ${!editable ? "disabled" : ""}`}>
@@ -413,7 +461,20 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
       <section className="content-card bpw-canvas-card">
         <div className="bpw-engine-bar"><span>Canvas engine</span><div className="bpw-engine-switch" role="group" aria-label="Canvas renderer"><button className={canvasEngine === "advanced" ? "active" : ""} onClick={() => { setCanvasEngine("advanced"); setTool("select"); announce("Advanced Pixi canvas active. Compatibility editing remains available during this checkpoint.", "info"); }}>Advanced</button><button className={canvasEngine === "compatibility" ? "active" : ""} onClick={() => { setCanvasEngine("compatibility"); announce("Compatibility editor active.", "info"); }}>Compatibility</button></div></div>
-        {canvasEngine === "advanced" && <Suspense fallback={<div className="bpw-pixi-shell"><span className="bpw-pixi-loading">Loading advanced renderer…</span></div>}><BlueprintPixiCanvas entities={entities} selection={snapshot.selection} iconMap={iconMap} camera={pixiCamera} onCameraChange={setPixiCamera} onEntitySelect={(entityNumber, additive) => setHistory((current) => selectWorkspaceEntities(current, additive ? current.present.selection.includes(entityNumber) ? current.present.selection.filter((id) => id !== entityNumber) : [...current.present.selection, entityNumber] : [entityNumber]))} onReady={() => announce("Advanced Pixi renderer ready. Select entities here or switch to Compatibility for Phase 8C editing tools.", "info")} /></Suspense>}
+        {canvasEngine === "advanced" && <Suspense fallback={<div className="bpw-pixi-shell"><span className="bpw-pixi-loading">Loading advanced renderer…</span></div>}><BlueprintPixiCanvas
+          entities={entities}
+          selection={snapshot.selection}
+          iconMap={iconMap}
+          camera={pixiCamera}
+          tool={tool}
+          focused={editorFocused}
+          onCameraChange={setPixiCamera}
+          onSelectionChange={(next) => setHistory((current) => selectWorkspaceEntities(current, next))}
+          onPlace={placeOnAdvancedCanvas}
+          onMove={(ids, deltaX, deltaY) => edit((current) => moveWorkspaceEntities(current, ids, deltaX, deltaY), `${ids.length} selected ${ids.length === 1 ? "entity" : "entities"} moved ${deltaX}, ${deltaY} tiles.`)}
+          onFocusChange={setEditorFocused}
+          onReady={() => announce("Advanced Pixi editor ready. Click the canvas to activate Factorio-style controls.", "info")}
+        /></Suspense>}
         <div className={canvasEngine === "compatibility" ? "bpw-compatibility-canvas" : "bpw-compatibility-canvas hidden"}>
         <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected{entityClipboard.length ? ` · ${entityClipboard.length} copied` : ""}</span><button title="Zoom out" onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button title="Zoom in" onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); announce("Canvas centered at 100% zoom.", "info"); }}>Center</button></div>
         <svg ref={canvasRef} className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { placementDrag.current = null; marqueeDrag.current = null; setMarquee(null); }}>
@@ -443,7 +504,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       <aside className="content-card bpw-inspector">
         <div className="card-heading"><div><span className="eyebrow">INSPECTOR & VALIDATION</span><h2>{selected.length === 1 ? title(selected[0]!.name) : selected.length ? `${selected.length} entities` : "Blueprint"}</h2></div></div>
         {selected.length === 1 ? <EntityInspector entity={selected[0]!} onUpdate={(patch) => edit((current) => updateWorkspaceEntity(current, selected[0]!.entity_number, patch), "Entity properties updated.")} /> : selected.length ? <p className="muted-copy">The selection is ready for group drag and the actions below. Shift-click or Shift-box to add or remove entities.</p> : editable ? <label>Blueprint label<input value={snapshot.document.blueprint?.label ?? ""} onChange={(event) => edit((current) => ({ ...current, document: { ...current.document, blueprint: { ...current.document.blueprint!, label: event.target.value } } }), "Blueprint label updated.")} /></label> : <p className="muted-copy">This {reportState.report?.rootKind.replaceAll("_", " ") ?? "document"} is preserved, analyzed, saved, and exported here. Open an ordinary blueprint to use canvas editing.</p>}
-        {selected.length > 0 && <div className="bpw-selection-actions"><button onClick={() => edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise.")}>Rotate <kbd>R</kbd></button><button onClick={() => edit((current) => duplicateWorkspaceEntities(current, snapshot.selection), "Selection duplicated without external wire references.")}>Duplicate</button><button onClick={() => { const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} entities.`); }}>Copy <kbd>Ctrl+C</kbd></button><button onClick={() => edit((current) => moveWorkspaceEntities(current, snapshot.selection, 1, 0), "Selection moved one tile east.")}>Nudge →</button><button className="danger" onClick={() => edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned.")}>Delete <kbd>Del</kbd></button></div>}
+        {selected.length > 0 && <div className="bpw-selection-actions"><button onClick={() => edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise.")}>Rotate <kbd>R</kbd></button><button onClick={() => edit((current) => flipWorkspaceEntities(current, snapshot.selection, "horizontal"), "Selection flipped horizontally.")}>Flip H <kbd>F</kbd></button><button onClick={() => edit((current) => flipWorkspaceEntities(current, snapshot.selection, "vertical"), "Selection flipped vertically.")}>Flip V <kbd>G</kbd></button><button onClick={() => edit((current) => duplicateWorkspaceEntities(current, snapshot.selection), "Selection duplicated without external wire references.")}>Duplicate</button><button onClick={() => { const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} entities.`); }}>Copy <kbd>Ctrl+C</kbd></button><button onClick={() => edit((current) => moveWorkspaceEntities(current, snapshot.selection, 1, 0), "Selection moved one tile east.")}>Nudge →</button><button className="danger" onClick={() => edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned.")}>Delete <kbd>Del</kbd></button></div>}
         <div className="bpw-validation"><article className={reportState.report?.roundTrip.semanticallyEquivalent ? "pass" : "fail"}><span>Round trip</span><strong>{reportState.report?.roundTrip.semanticallyEquivalent ? "Passed" : "Blocked"}</strong></article><article className={blocking.length ? "fail" : "pass"}><span>Blocking issues</span><strong>{blocking.length}</strong></article><article><span>Warnings / info</span><strong>{reportState.report?.diagnostics.filter((entry) => entry.severity !== "error").length ?? 0}</strong></article><article><span>Recipes</span><strong>{reportState.report?.sections[0]?.recipes.length ?? 0}</strong></article></div>
         {reportState.error && <div className="inline-error"><strong>Validator unavailable</strong><span>{reportState.error}</span></div>}
         <div className="bpw-diagnostics">{reportState.report?.diagnostics.slice(0, 8).map((entry, index) => <article className={entry.severity} key={`${entry.code}:${index}`}><strong>{entry.code}</strong><p>{entry.message}</p></article>)}{reportState.report && !reportState.report.diagnostics.length && <p>No diagnostics. The blueprint remains bounded by the selected profile’s known prototype data.</p>}</div>

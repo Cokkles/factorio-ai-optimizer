@@ -737,6 +737,25 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .bpw-pixi-overlay span, .bpw-pixi-overlay button { padding: 6px 8px; color: #aeb9b2; border: 1px solid rgba(92,112,100,.8); border-radius: 4px; background: rgba(15,20,17,.88); font-size: .64rem; }
 .bpw-pixi-overlay button { color: #edb184; cursor: pointer; pointer-events: auto; font-weight: 900; text-transform: uppercase; }
 
+/* Phase 8D2 Factorio-style construction controls */
+.bpw-shortcut-strip span.active { color: #b7e7c4; border-color: #49825a; background: rgba(45,105,62,.24); }
+.bpw-pixi-shell { transition: border-color 120ms ease, box-shadow 120ms ease; }
+.bpw-pixi-shell.focused { border-color: #d27d47; box-shadow: 0 0 0 2px rgba(210,125,71,.25); }
+.bpw-pixi-shell.placing .bpw-pixi-canvas { cursor: crosshair; }
+.bpw-pixi-shell.selecting .bpw-pixi-canvas { cursor: default; }
+.bpw-pixi-canvas:focus { outline: none; }
+.bpw-build-menu { position: relative; z-index: 4; margin: 0 0 12px; border-color: #6d4d36; box-shadow: 0 10px 28px rgba(0,0,0,.32); }
+.bpw-build-menu .card-heading { align-items: center; margin-bottom: 10px; }
+.bpw-build-menu .ghost-button { min-height: 34px; padding: 0 9px; color: #b9c2bc; border: 1px solid #4b574f; border-radius: 4px; background: #1a201b; font-size: .68rem; font-weight: 900; text-transform: uppercase; }
+.bpw-build-menu .bpw-search { display: block; max-width: 540px; }
+.bpw-build-menu .bpw-search input { width: 100%; margin-top: 5px; }
+.bpw-build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; max-height: 310px; overflow-y: auto; padding: 2px; }
+.bpw-build-grid > button { position: relative; min-height: 72px; display: grid; grid-template-columns: 38px minmax(0,1fr); align-items: center; gap: 8px; padding: 8px; color: #c8d0ca; border: 1px solid #3e4841; border-radius: 5px; background: #191e1a; text-align: left; font-size: .7rem; font-weight: 900; }
+.bpw-build-grid > button:hover, .bpw-build-grid > button.active { color: #f2b27e; border-color: #b96c40; background: rgba(115,61,30,.3); }
+.bpw-build-grid img { width: 38px; height: 38px; object-fit: contain; }
+.bpw-build-grid kbd { position: absolute; top: 5px; right: 5px; }
+.bpw-build-menu-help, .bpw-empty { margin: 9px 0 0; color: #7f8b83; font-size: .67rem; line-height: 1.45; }
+
 /* Canvas controls and secondary copy remain readable at desktop viewing distance. */
 kbd { font-size: .65rem; }
 .bpw-shortcut-strip span { padding: 8px 10px; font-size: .68rem; }

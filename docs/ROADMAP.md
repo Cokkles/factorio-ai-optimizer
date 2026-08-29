@@ -58,7 +58,7 @@ does not imply the entire future subsystem is finished.
 | 8B | Live companion workflow | Acceptance candidate |
 | 8C | Reliability and editor usability | Acceptance candidate |
 | 8D1 | Advanced canvas and recovery foundation | Automated acceptance candidate |
-| 8D2 | Factorio-style construction controls | Planned |
+| 8D2 | Factorio-style construction controls | Automated acceptance candidate |
 | 8D3 | Named blueprint library and workspace scaling | Planned |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
@@ -140,10 +140,21 @@ camera/tool restoration, and unsaved-navigation protection.
 
 ## Next deliverable
 
-Phase 8D2 moves Factorio-style construction controls onto the advanced canvas.
+Phase 8D3 adds a richer named blueprint library and workspace scaling.
 Phase 9 follows the completed Blueprint Studio checkpoints with conservative
 bottleneck detection and suppressible alerts.
 Installer signing and full prototype import remain parallel tracks.
+
+## Phase 8D2 delivered scope
+
+Version `0.8.4` makes the advanced Pixi canvas directly editable. Click and
+drag placement is footprint-aware and committed as one undoable edit; selection
+supports click, Shift-toggle, marquee, and group movement. Canvas-scoped
+Factorio-style shortcuts open the `E` build menu and provide copy/paste,
+rotation, horizontal/vertical flip, deletion, nudging, undo/redo, and save or
+full-blueprint export. Escape closes, cancels, and releases focus in stages, so
+the editor never acts as an irreversible keyboard lock. The Phase 8C SVG
+compatibility editor remains available.
 
 ## Phase 8B delivered scope
 

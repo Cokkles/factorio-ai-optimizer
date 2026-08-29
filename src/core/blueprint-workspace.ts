@@ -186,6 +186,38 @@ export function rotateWorkspaceEntities(snapshot: BlueprintWorkspaceSnapshot, en
   return { ...snapshot, document, selection: [...selected] };
 }
 
+export function flipWorkspaceEntities(
+  snapshot: BlueprintWorkspaceSnapshot,
+  entityNumbers: number[],
+  axis: "horizontal" | "vertical"
+): BlueprintWorkspaceSnapshot {
+  const selected = new Set(entityNumbers);
+  const document = clone(snapshot.document);
+  const blueprint = payload(document);
+  const selectedEntities = (blueprint.entities ?? []).filter((entity) => selected.has(entity.entity_number));
+  if (!selectedEntities.length) return { ...snapshot, document, selection: [] };
+  const minX = Math.min(...selectedEntities.map((entity) => entity.position.x));
+  const maxX = Math.max(...selectedEntities.map((entity) => entity.position.x));
+  const minY = Math.min(...selectedEntities.map((entity) => entity.position.y));
+  const maxY = Math.max(...selectedEntities.map((entity) => entity.position.y));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  blueprint.entities = (blueprint.entities ?? []).map((entity) => {
+    if (!selected.has(entity.entity_number)) return entity;
+    const direction = entity.direction ?? 0;
+    return {
+      ...entity,
+      position: axis === "horizontal"
+        ? { x: centerX * 2 - entity.position.x, y: entity.position.y }
+        : { x: entity.position.x, y: centerY * 2 - entity.position.y },
+      direction: axis === "horizontal"
+        ? (16 - direction) % 16
+        : (8 - direction + 16) % 16
+    };
+  });
+  return { ...snapshot, document, selection: [...selected] };
+}
+
 function referencesDeleted(value: unknown, deleted: Set<number>): unknown {
   if (Array.isArray(value)) return value.map((entry) => referencesDeleted(entry, deleted)).filter((entry) => entry !== undefined);
   if (!value || typeof value !== "object") return value;

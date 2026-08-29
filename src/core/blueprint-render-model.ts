@@ -10,6 +10,8 @@ export interface BlueprintRenderEntity {
   y: number;
   width: number;
   height: number;
+  footprintWidth: number;
+  footprintHeight: number;
   rotation: number;
   selected: boolean;
   iconUrl?: string;
@@ -51,8 +53,8 @@ export function createBlueprintRenderModel(
   return entities.map((entity) => {
     const catalogue = entityCatalogueByName[entity.name];
     const quarterTurn = Math.round((entity.direction ?? 0) / 4) % 2 !== 0;
-    const width = quarterTurn ? catalogue?.height : catalogue?.width;
-    const height = quarterTurn ? catalogue?.width : catalogue?.height;
+    const width = catalogue?.width ?? 1;
+    const height = catalogue?.height ?? 1;
     return {
       entityNumber: entity.entity_number,
       name: entity.name,
@@ -60,8 +62,10 @@ export function createBlueprintRenderModel(
       category: catalogue?.category ?? inferredCategory(entity.name),
       x: entity.position.x,
       y: entity.position.y,
-      width: width ?? 1,
-      height: height ?? 1,
+      width,
+      height,
+      footprintWidth: quarterTurn ? height : width,
+      footprintHeight: quarterTurn ? width : height,
       rotation: (entity.direction ?? 0) * Math.PI / 8,
       selected: selected.has(entity.entity_number),
       ...(iconMap[entity.name] ? { iconUrl: iconMap[entity.name] } : {})
@@ -71,10 +75,10 @@ export function createBlueprintRenderModel(
 
 export function blueprintRenderBounds(entities: readonly BlueprintRenderEntity[]): BlueprintRenderBounds | null {
   if (!entities.length) return null;
-  const minX = Math.min(...entities.map((entity) => entity.x - entity.width / 2));
-  const minY = Math.min(...entities.map((entity) => entity.y - entity.height / 2));
-  const maxX = Math.max(...entities.map((entity) => entity.x + entity.width / 2));
-  const maxY = Math.max(...entities.map((entity) => entity.y + entity.height / 2));
+  const minX = Math.min(...entities.map((entity) => entity.x - entity.footprintWidth / 2));
+  const minY = Math.min(...entities.map((entity) => entity.y - entity.footprintHeight / 2));
+  const maxX = Math.max(...entities.map((entity) => entity.x + entity.footprintWidth / 2));
+  const maxY = Math.max(...entities.map((entity) => entity.y + entity.footprintHeight / 2));
   return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
 }
 

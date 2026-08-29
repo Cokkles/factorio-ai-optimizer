@@ -6,12 +6,14 @@ import {
   analyzeWorkspace,
   applyWorkspaceEdit,
   createBlankBlueprint,
+  createProjectRecord,
   createWorkspaceHistory,
   copyWorkspaceEntities,
   deleteWorkspaceEntities,
   duplicateWorkspaceEntities,
   entityNumbersInBounds,
   flipWorkspaceEntities,
+  migrateBlueprintProjectRecord,
   moveWorkspaceEntities,
   pasteWorkspaceEntities,
   redoWorkspace,
@@ -58,6 +60,30 @@ test("selection flip mirrors positions and directions around its center", () => 
     [.5, 2.5, 4],
     [2.5, .5, 8]
   ]);
+});
+
+test("named blueprint records migrate safely and retain bounded prior revisions", () => {
+  const initial = createWorkspaceHistory(createBlankBlueprint("Starter line"), "factorio-2-base").present;
+  const saved = createProjectRecord(initial, undefined, { name: "Iron starter", tags: ["Early Game", "early game", "Mall"], favorite: true, source: "imported" });
+  assert.equal(saved.name, "Iron starter");
+  assert.deepEqual(saved.tags, ["early game", "mall"]);
+  assert.equal(saved.favorite, true);
+  const edited = addWorkspaceEntity(initial, { name: "transport-belt", x: .5, y: .5 });
+  const updated = createProjectRecord(edited, saved);
+  assert.equal(updated.revisions.length, 1);
+  assert.deepEqual(updated.revisions[0]?.document, saved.document);
+  const legacy = migrateBlueprintProjectRecord({
+    schemaVersion: 1,
+    id: "legacy",
+    name: "Legacy blueprint",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    profileId: "factorio-2-base",
+    document: createBlankBlueprint()
+  });
+  assert.equal(legacy?.schemaVersion, 2);
+  assert.deepEqual(legacy?.tags, []);
+  assert.equal(legacy?.source, "created");
 });
 
 test("workspace analysis reuses the Phase 4 validation engine", () => {

@@ -756,6 +756,39 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .bpw-build-grid kbd { position: absolute; top: 5px; right: 5px; }
 .bpw-build-menu-help, .bpw-empty { margin: 9px 0 0; color: #7f8b83; font-size: .67rem; line-height: 1.45; }
 
+/* Phase 8D3 named blueprint library and readable workspace scale */
+.context-display-controls { display: flex; align-items: center; gap: 7px; }
+.ui-scale-control { display: flex; grid: none; flex-direction: row; align-items: center; gap: 6px; color: #89958d; font-size: .62rem; letter-spacing: 0; white-space: nowrap; text-transform: uppercase; }
+.ui-scale-control select { width: 72px; height: 34px; padding: 0 6px; color: #d6ddd8; border: 1px solid #414b44; border-radius: 5px; background: #181d19; font-size: .68rem; }
+.bpw-library-controls { display: grid; grid-template-columns: minmax(220px,1fr) 180px auto; gap: 8px; align-items: end; margin-bottom: 10px; }
+.bpw-library-controls label { gap: 4px; font-size: .62rem; }
+.bpw-library-controls input, .bpw-library-controls select { height: 36px; border-radius: 5px; background: #121613; font-size: .72rem; text-transform: none; }
+.bpw-library-controls > button { min-height: 36px; padding: 0 11px; color: #acb6af; border: 1px solid #465149; border-radius: 5px; background: #1a201b; font-size: .68rem; font-weight: 900; text-transform: uppercase; }
+.bpw-library-controls > button.active { color: #f4c765; border-color: #8c6f31; background: rgba(126,93,27,.23); }
+.bpw-library > .bpw-library-grid:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px,1fr)); gap: 8px; }
+.bpw-library .bpw-library-grid > article { display: block; padding: 10px; border: 1px solid #3d4740; border-radius: 6px; background: #171c18; }
+.bpw-library .bpw-library-grid > article.favorite { border-color: #76602f; }
+.bpw-library .bpw-library-grid > article.current { border-color: #b66b3f; box-shadow: inset 3px 0 #d57b45; }
+.bpw-project-heading { display: flex; align-items: start; gap: 7px; }
+.bpw-library .bpw-project-open { min-width: 0; flex: 1; padding: 2px; }
+.bpw-library .bpw-project-open strong { overflow: hidden; color: #e0e5e1; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.bpw-library .bpw-project-open small { color: #7d8981; font-size: .65rem; }
+.bpw-library .bpw-favorite { width: 34px; height: 34px; flex: none; color: #d7ae4e; border: 1px solid #4a514b; border-radius: 5px; background: #1b211c; font-size: 1rem; text-align: center; }
+.bpw-project-meta { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.bpw-project-meta span { padding: 4px 6px; color: #87948b; border: 1px solid #374039; border-radius: 4px; background: #121713; font-size: .6rem; font-weight: 800; }
+.bpw-project-meta span.current { color: #f0aa78; border-color: #74472f; }
+.bpw-project-tags { min-height: 28px; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.bpw-library .bpw-project-tags button, .bpw-project-tags > span { padding: 4px 6px; color: #9db6a5; border: 1px solid #3c5142; border-radius: 999px; background: rgba(35,74,44,.18); font-size: .58rem; }
+.bpw-project-tags > span { color: #68736c; border-color: #343c36; background: transparent; }
+.bpw-project-actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.bpw-library .bpw-project-actions button { min-height: 32px; padding: 0 5px; color: #b8c1bb; border: 1px solid #424c45; border-radius: 4px; background: #1d231e; font-size: .6rem; font-weight: 900; text-align: center; text-transform: uppercase; }
+.bpw-revisions { margin-top: 8px; padding-top: 7px; border-top: 1px solid #343d36; }
+.bpw-revisions summary { cursor: pointer; color: #c99c76; font-size: .63rem; font-weight: 900; }
+.bpw-library .bpw-revisions > button { width: 100%; display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; padding: 7px; color: #aeb7b1; border: 1px solid #38423b; border-radius: 4px; background: #131814; }
+.bpw-library .bpw-revisions > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bpw-library .bpw-revisions > button small { flex: none; margin: 0; font-size: .58rem; }
+@media (max-width: 1200px) { .context-middle { display: none; } .bpw-library-controls { grid-template-columns: 1fr 150px; } .bpw-library-controls > button { grid-column: 1 / -1; } }
+
 /* Canvas controls and secondary copy remain readable at desktop viewing distance. */
 kbd { font-size: .65rem; }
 .bpw-shortcut-strip span { padding: 8px 10px; font-size: .68rem; }

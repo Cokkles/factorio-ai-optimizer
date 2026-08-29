@@ -59,7 +59,7 @@ does not imply the entire future subsystem is finished.
 | 8C | Reliability and editor usability | Acceptance candidate |
 | 8D1 | Advanced canvas and recovery foundation | Automated acceptance candidate |
 | 8D2 | Factorio-style construction controls | Automated acceptance candidate |
-| 8D3 | Named blueprint library and workspace scaling | Planned |
+| 8D3 | Named blueprint library and workspace scaling | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -140,7 +140,6 @@ camera/tool restoration, and unsaved-navigation protection.
 
 ## Next deliverable
 
-Phase 8D3 adds a richer named blueprint library and workspace scaling.
 Phase 9 follows the completed Blueprint Studio checkpoints with conservative
 bottleneck detection and suppressible alerts.
 Installer signing and full prototype import remain parallel tracks.
@@ -155,6 +154,17 @@ rotation, horizontal/vertical flip, deletion, nudging, undo/redo, and save or
 full-blueprint export. Escape closes, cancels, and releases focus in stages, so
 the editor never acts as an irreversible keyboard lock. The Phase 8C SVG
 compatibility editor remains available.
+
+## Phase 8D3 delivered scope
+
+Version `0.8.5` completes the planned Blueprint Studio checkpoints with a
+named local library. Saves support Save as, search, tags, favorites, rename,
+independent duplication, source labels, confirmed deletion, and up to ten
+recoverable prior revisions. Phase 8A project records migrate in place without
+changing the separate recovery-journal format. The desktop keeps its large,
+resizable 1640x980 starting window and adds a persistent 90%, 100%, 110%, or
+125% interface scale, defaulting new installations to 110% instead of forcing
+fullscreen or trapping focus.
 
 ## Phase 8B delivered scope
 

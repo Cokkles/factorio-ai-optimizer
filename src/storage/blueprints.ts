@@ -1,5 +1,5 @@
-import type { BlueprintProjectRecord, BlueprintWorkspaceHistory, BlueprintWorkspaceSnapshot } from "../core/blueprint-workspace.ts";
-import { BLUEPRINT_WORKSPACE_SCHEMA_VERSION, createProjectRecord } from "../core/blueprint-workspace.ts";
+import type { BlueprintProjectMetadata, BlueprintProjectRecord, BlueprintWorkspaceHistory, BlueprintWorkspaceSnapshot } from "../core/blueprint-workspace.ts";
+import { BLUEPRINT_PROJECT_SCHEMA_VERSION, createProjectRecord, migrateBlueprintProjectRecord } from "../core/blueprint-workspace.ts";
 import {
   createBlueprintRecoveryRecord,
   migrateLegacyBlueprintRecovery,
@@ -19,23 +19,76 @@ function readProjects(): BlueprintProjectRecord[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(projectKey) ?? "[]") as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is BlueprintProjectRecord => Boolean(entry && typeof entry === "object" && (entry as BlueprintProjectRecord).schemaVersion === BLUEPRINT_WORKSPACE_SCHEMA_VERSION));
+    const projects = parsed.map(migrateBlueprintProjectRecord).filter((entry): entry is BlueprintProjectRecord => Boolean(entry));
+    if (projects.length && parsed.some((entry) => (entry as { schemaVersion?: unknown })?.schemaVersion !== BLUEPRINT_PROJECT_SCHEMA_VERSION)) {
+      try { localStorage.setItem(projectKey, JSON.stringify(projects)); } catch { /* Keep migrated records readable when storage is temporarily full. */ }
+    }
+    return projects;
   } catch { return []; }
+}
+
+function writeProjects(projects: BlueprintProjectRecord[]): void {
+  localStorage.setItem(projectKey, JSON.stringify(projects.slice(0, 100)));
 }
 
 export function listBlueprintProjects(): BlueprintProjectRecord[] {
   return readProjects().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
-export function saveBlueprintProject(snapshot: BlueprintWorkspaceSnapshot, existing?: BlueprintProjectRecord): BlueprintProjectRecord {
-  const record = createProjectRecord(snapshot, existing);
-  const projects = [record, ...readProjects().filter((entry) => entry.id !== record.id)].slice(0, 100);
-  localStorage.setItem(projectKey, JSON.stringify(projects));
+export function saveBlueprintProject(snapshot: BlueprintWorkspaceSnapshot, existing?: BlueprintProjectRecord, metadata?: BlueprintProjectMetadata): BlueprintProjectRecord {
+  const currentProjects = readProjects();
+  if (!existing && currentProjects.length >= 100) throw new Error("The local blueprint library is full. Delete an unneeded saved blueprint before creating another.");
+  const record = createProjectRecord(snapshot, existing, metadata);
+  const projects = [record, ...currentProjects.filter((entry) => entry.id !== record.id)];
+  writeProjects(projects);
   return record;
 }
 
+export function duplicateBlueprintProject(id: string): BlueprintProjectRecord {
+  const projects = readProjects();
+  const source = projects.find((entry) => entry.id === id);
+  if (!source) throw new Error("That saved blueprint is no longer available.");
+  if (projects.length >= 100) throw new Error("The local blueprint library is full. Delete an unneeded saved blueprint before duplicating another.");
+  const now = new Date().toISOString();
+  const copy: BlueprintProjectRecord = {
+    ...structuredClone(source),
+    id: crypto.randomUUID(),
+    name: `${source.name} copy`,
+    createdAt: now,
+    updatedAt: now,
+    favorite: false,
+    revisions: []
+  };
+  writeProjects([copy, ...projects]);
+  return copy;
+}
+
+export function updateBlueprintProjectMetadata(id: string, metadata: BlueprintProjectMetadata): BlueprintProjectRecord {
+  const projects = readProjects();
+  const existing = projects.find((entry) => entry.id === id);
+  if (!existing) throw new Error("That saved blueprint is no longer available.");
+  const updated = createProjectRecord({ document: existing.document, profileId: existing.profileId, selection: [] }, existing, metadata);
+  writeProjects([updated, ...projects.filter((entry) => entry.id !== id)]);
+  return updated;
+}
+
+export function restoreBlueprintProjectRevision(projectId: string, revisionId: string): BlueprintProjectRecord {
+  const projects = readProjects();
+  const existing = projects.find((entry) => entry.id === projectId);
+  const revision = existing?.revisions.find((entry) => entry.id === revisionId);
+  if (!existing || !revision) throw new Error("That blueprint revision is no longer available.");
+  const withoutRestoredRevision = { ...existing, revisions: existing.revisions.filter((entry) => entry.id !== revisionId) };
+  const restored = createProjectRecord(
+    { document: revision.document, profileId: revision.profileId, selection: [] },
+    withoutRestoredRevision,
+    { name: revision.name }
+  );
+  writeProjects([restored, ...projects.filter((entry) => entry.id !== projectId)]);
+  return restored;
+}
+
 export function deleteBlueprintProject(id: string): void {
-  localStorage.setItem(projectKey, JSON.stringify(readProjects().filter((entry) => entry.id !== id)));
+  writeProjects(readProjects().filter((entry) => entry.id !== id));
 }
 
 export function saveBlueprintRecovery(history: BlueprintWorkspaceHistory, workspace: BlueprintRecoveryWorkspaceState): void {

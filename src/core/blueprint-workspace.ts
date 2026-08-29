@@ -3,7 +3,9 @@ import { encodeBlueprint } from "./blueprint-codec.ts";
 import type { BlueprintAnalysisReport, BlueprintDocument, BlueprintEntity, BlueprintPayload } from "./blueprint-types.ts";
 
 export const BLUEPRINT_WORKSPACE_SCHEMA_VERSION = 1;
+export const BLUEPRINT_PROJECT_SCHEMA_VERSION = 2;
 export const MAX_WORKSPACE_ENTITIES = 10_000;
+export const MAX_BLUEPRINT_PROJECT_REVISIONS = 10;
 
 export interface BlueprintWorkspaceSnapshot {
   document: BlueprintDocument;
@@ -18,13 +20,34 @@ export interface BlueprintWorkspaceHistory {
 }
 
 export interface BlueprintProjectRecord {
-  schemaVersion: typeof BLUEPRINT_WORKSPACE_SCHEMA_VERSION;
+  schemaVersion: typeof BLUEPRINT_PROJECT_SCHEMA_VERSION;
   id: string;
   name: string;
   createdAt: string;
   updatedAt: string;
   profileId: string;
   document: BlueprintDocument;
+  tags: string[];
+  favorite: boolean;
+  source: BlueprintProjectSource;
+  revisions: BlueprintProjectRevision[];
+}
+
+export type BlueprintProjectSource = "created" | "imported" | "generated" | "recovered";
+
+export interface BlueprintProjectRevision {
+  id: string;
+  savedAt: string;
+  name: string;
+  profileId: string;
+  document: BlueprintDocument;
+}
+
+export interface BlueprintProjectMetadata {
+  name?: string;
+  tags?: string[];
+  favorite?: boolean;
+  source?: BlueprintProjectSource;
 }
 
 export interface EntityPlacement {
@@ -330,17 +353,59 @@ export function analyzeWorkspace(snapshot: BlueprintWorkspaceSnapshot): Blueprin
   return analyzeBlueprint(encodeBlueprint(snapshot.document), snapshot.profileId);
 }
 
-export function createProjectRecord(snapshot: BlueprintWorkspaceSnapshot, existing?: BlueprintProjectRecord): BlueprintProjectRecord {
+const projectSources = new Set<BlueprintProjectSource>(["created", "imported", "generated", "recovered"]);
+
+export function normalizeBlueprintProjectTags(tags: readonly string[]): string[] {
+  return [...new Set(tags.map((tag) => tag.trim().toLowerCase().slice(0, 32)).filter(Boolean))].slice(0, 12);
+}
+
+export function migrateBlueprintProjectRecord(value: unknown): BlueprintProjectRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (record.schemaVersion !== 1 && record.schemaVersion !== BLUEPRINT_PROJECT_SCHEMA_VERSION) return null;
+  if (typeof record.id !== "string" || typeof record.name !== "string" || typeof record.createdAt !== "string" || typeof record.updatedAt !== "string" || typeof record.profileId !== "string" || !record.document || typeof record.document !== "object") return null;
+  const revisions = Array.isArray(record.revisions) ? record.revisions.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const revision = entry as Record<string, unknown>;
+    if (typeof revision.id !== "string" || typeof revision.savedAt !== "string" || typeof revision.name !== "string" || typeof revision.profileId !== "string" || !revision.document || typeof revision.document !== "object") return [];
+    return [{ id: revision.id, savedAt: revision.savedAt, name: revision.name, profileId: revision.profileId, document: clone(revision.document as BlueprintDocument) }];
+  }).slice(0, MAX_BLUEPRINT_PROJECT_REVISIONS) : [];
+  return {
+    schemaVersion: BLUEPRINT_PROJECT_SCHEMA_VERSION,
+    id: record.id,
+    name: record.name.trim() || "Untitled blueprint",
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    profileId: record.profileId,
+    document: clone(record.document as BlueprintDocument),
+    tags: normalizeBlueprintProjectTags(Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === "string") : []),
+    favorite: record.favorite === true,
+    source: projectSources.has(record.source as BlueprintProjectSource) ? record.source as BlueprintProjectSource : "created",
+    revisions
+  };
+}
+
+export function createProjectRecord(snapshot: BlueprintWorkspaceSnapshot, existing?: BlueprintProjectRecord, metadata: BlueprintProjectMetadata = {}): BlueprintProjectRecord {
   const now = new Date().toISOString();
   const root = snapshot.document.blueprint ?? snapshot.document.blueprint_book ?? snapshot.document.deconstruction_planner ?? snapshot.document.upgrade_planner;
-  const name = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : snapshot.document.blueprint_book ? "Untitled blueprint book" : snapshot.document.deconstruction_planner ? "Untitled deconstruction planner" : snapshot.document.upgrade_planner ? "Untitled upgrade planner" : "Untitled blueprint";
+  const fallbackName = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : snapshot.document.blueprint_book ? "Untitled blueprint book" : snapshot.document.deconstruction_planner ? "Untitled deconstruction planner" : snapshot.document.upgrade_planner ? "Untitled upgrade planner" : "Untitled blueprint";
+  const name = metadata.name?.trim() || existing?.name || fallbackName;
+  const changed = Boolean(existing && (existing.name !== name || existing.profileId !== snapshot.profileId || JSON.stringify(existing.document) !== JSON.stringify(snapshot.document)));
+  const revisions = existing ? [
+    ...(changed ? [{ id: crypto.randomUUID(), savedAt: now, name: existing.name, profileId: existing.profileId, document: clone(existing.document) }] : []),
+    ...existing.revisions
+  ].slice(0, MAX_BLUEPRINT_PROJECT_REVISIONS) : [];
   return {
-    schemaVersion: BLUEPRINT_WORKSPACE_SCHEMA_VERSION,
+    schemaVersion: BLUEPRINT_PROJECT_SCHEMA_VERSION,
     id: existing?.id ?? crypto.randomUUID(),
     name,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     profileId: snapshot.profileId,
-    document: clone(snapshot.document)
+    document: clone(snapshot.document),
+    tags: normalizeBlueprintProjectTags(metadata.tags ?? existing?.tags ?? []),
+    favorite: metadata.favorite ?? existing?.favorite ?? false,
+    source: metadata.source ?? existing?.source ?? "created",
+    revisions
   };
 }

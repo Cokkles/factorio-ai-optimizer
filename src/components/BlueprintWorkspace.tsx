@@ -28,6 +28,7 @@ import {
   undoWorkspace,
   updateWorkspaceEntity,
   type BlueprintProjectRecord,
+  type BlueprintProjectSource,
   type BlueprintWorkspaceHistory
 } from "../core/blueprint-workspace.ts";
 import { profiles } from "../core/data.ts";
@@ -38,10 +39,13 @@ import type { EditorPlacement } from "../core/blueprint-editor-interactions.ts";
 import {
   createBlueprintRecoveryCheckpoint,
   deleteBlueprintProject,
+  duplicateBlueprintProject,
   listBlueprintProjects,
   loadBlueprintRecovery,
+  restoreBlueprintProjectRevision,
   saveBlueprintProject,
-  saveBlueprintRecovery
+  saveBlueprintRecovery,
+  updateBlueprintProjectMetadata
 } from "../storage/blueprints.ts";
 
 const colors: Record<BlueprintEntityCategory, string> = {
@@ -107,6 +111,10 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   const [targetRate, setTargetRate] = useState(450);
   const [project, setProject] = useState<BlueprintProjectRecord | undefined>();
   const [projects, setProjects] = useState<BlueprintProjectRecord[]>(() => listBlueprintProjects());
+  const [documentSource, setDocumentSource] = useState<BlueprintProjectSource>(initialRecovery ? "recovered" : "created");
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryTag, setLibraryTag] = useState("all");
+  const [favoriteProjectsOnly, setFavoriteProjectsOnly] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteCategory, setPaletteCategory] = useState<BlueprintEntityCategory | "all">("all");
   const [entityClipboard, setEntityClipboard] = useState<BlueprintEntity[]>([]);
@@ -122,6 +130,14 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   const entities = snapshot.document.blueprint?.entities ?? [];
   const selected = entities.filter((entity) => snapshot.selection.includes(entity.entity_number));
   const visiblePalette = useMemo(() => filterEntityCatalogue(paletteQuery, paletteCategory), [paletteQuery, paletteCategory]);
+  const libraryTags = useMemo(() => [...new Set(projects.flatMap((record) => record.tags))].sort(), [projects]);
+  const visibleProjects = useMemo(() => {
+    const query = libraryQuery.trim().toLowerCase();
+    return projects.filter((record) => (!favoriteProjectsOnly || record.favorite)
+      && (libraryTag === "all" || record.tags.includes(libraryTag))
+      && (!query || `${record.name} ${record.tags.join(" ")} ${record.source}`.toLowerCase().includes(query)))
+      .sort((left, right) => Number(right.favorite) - Number(left.favorite) || right.updatedAt.localeCompare(left.updatedAt));
+  }, [projects, libraryQuery, libraryTag, favoriteProjectsOnly]);
   const activeCatalogueEntry = entityCatalogueByName[tool];
 
   const reportState = useMemo(() => {
@@ -184,7 +200,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       const lower = event.key.toLowerCase();
       if (canvasEngine === "advanced" && !editorFocused) return;
       if (lower === "e" && !event.ctrlKey && editable) { event.preventDefault(); setShowBuildMenu((value) => !value); announce("Factorio-style build menu toggled.", "info"); return; }
-      if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
+      if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
       if (event.ctrlKey && lower === "s") { event.preventDefault(); saveProject(); return; }
       if (event.ctrlKey && lower === "z") { event.preventDefault(); setHistory(event.shiftKey ? redoWorkspace : undoWorkspace); announce(event.shiftKey ? "Redo applied." : "Undo applied."); return; }
       if (event.ctrlKey && lower === "y") { event.preventDefault(); setHistory(redoWorkspace); announce("Redo applied."); return; }
@@ -215,7 +231,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [snapshot, entityClipboard, editable, editorFocused, canvasEngine, showBuildMenu, tool]);
+  }, [snapshot, entityClipboard, editable, editorFocused, canvasEngine, showBuildMenu, tool, project, documentSource]);
 
   function edit(operation: Parameters<typeof applyWorkspaceEdit>[1], message: string) {
     try { setHistory((current) => applyWorkspaceEdit(current, operation)); announce(message); }
@@ -230,6 +246,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       checkpointRecovery();
       setHistory((current) => replaceWorkspaceDocument(current, decoded.document));
       setProject(undefined);
+      setDocumentSource("imported");
       setShowImport(false);
       setTool("select");
       announce(`${source} opened as ${decoded.kind.replaceAll("_", " ")}. ${decoded.document.blueprint?.entities?.length ?? 0} editable entities found.`);
@@ -252,6 +269,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       setHistory((current) => replaceWorkspaceDocument(current, result.document));
       localStorage.setItem(draftKey, familyId);
       setProject(undefined);
+      setDocumentSource("generated");
       setShowGenerate(false);
       announce(`${result.label} generated. ${result.validation.checks.filter((check) => check.passed).length}/${result.validation.checks.length} generation checks passed.`);
     } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
@@ -355,9 +373,72 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     else announce(`${current.ids.length} ${current.ids.length === 1 ? "entity" : "entities"} selected. Drag any selected entity to move the group.`, "info");
   }
 
-  function saveProject() {
-    try { const record = saveBlueprintProject(snapshot, project); setProject(record); setProjects(listBlueprintProjects()); announce(`Saved “${record.name}” locally.`); }
+  function saveProject(saveAs = false) {
+    const existing = saveAs ? undefined : project;
+    const root = snapshot.document.blueprint ?? snapshot.document.blueprint_book ?? snapshot.document.deconstruction_planner ?? snapshot.document.upgrade_planner;
+    const fallback = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : "Untitled blueprint";
+    const requestedName = existing?.name ?? window.prompt("Name this blueprint:", saveAs && project ? `${project.name} copy` : fallback);
+    if (requestedName === null) return;
+    if (!requestedName.trim()) { announce("A saved blueprint needs a name.", "error"); return; }
+    try {
+      const record = saveBlueprintProject(snapshot, existing, { name: requestedName, tags: existing?.tags ?? (saveAs ? project?.tags : undefined), source: existing?.source ?? project?.source ?? documentSource });
+      setProject(record);
+      setDocumentSource(record.source);
+      setProjects(listBlueprintProjects());
+      announce(`Saved "${record.name}" locally${record.revisions.length ? ` with ${record.revisions.length} recoverable revision${record.revisions.length === 1 ? "" : "s"}` : ""}.`);
+    }
     catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function renameProject(record: BlueprintProjectRecord) {
+    const name = window.prompt("Rename this saved blueprint:", record.name);
+    if (name === null) return;
+    if (!name.trim()) { announce("A saved blueprint needs a name.", "error"); return; }
+    try {
+      const updated = updateBlueprintProjectMetadata(record.id, { name });
+      setProjects(listBlueprintProjects());
+      if (project?.id === updated.id) setProject(updated);
+      announce(`Renamed saved blueprint to "${updated.name}".`);
+    } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function editProjectTags(record: BlueprintProjectRecord) {
+    const value = window.prompt("Tags separated by commas (up to 12):", record.tags.join(", "));
+    if (value === null) return;
+    try {
+      const updated = updateBlueprintProjectMetadata(record.id, { tags: value.split(",") });
+      setProjects(listBlueprintProjects());
+      if (project?.id === updated.id) setProject(updated);
+      announce(`Updated tags for "${updated.name}".`);
+    } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function toggleProjectFavorite(record: BlueprintProjectRecord) {
+    try {
+      const updated = updateBlueprintProjectMetadata(record.id, { favorite: !record.favorite });
+      setProjects(listBlueprintProjects());
+      if (project?.id === updated.id) setProject(updated);
+      announce(`${updated.favorite ? "Favorited" : "Unfavorited"} "${updated.name}".`);
+    } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function duplicateSavedProject(record: BlueprintProjectRecord) {
+    try { const copy = duplicateBlueprintProject(record.id); setProjects(listBlueprintProjects()); announce(`Created "${copy.name}" as an independent saved blueprint.`); }
+    catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function restoreProjectRevision(record: BlueprintProjectRecord, revisionId: string) {
+    if (!window.confirm(`Restore this prior revision of "${record.name}"? The current version will remain in its revision history.`)) return;
+    try { const restored = restoreBlueprintProjectRevision(record.id, revisionId); setProjects(listBlueprintProjects()); openProject(restored); announce(`Restored a prior revision of "${restored.name}"; the replaced version remains recoverable.`); }
+    catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function deleteSavedProject(record: BlueprintProjectRecord) {
+    if (!window.confirm(`Delete the saved blueprint "${record.name}" and its ${record.revisions.length} revision${record.revisions.length === 1 ? "" : "s"}? The active recovery draft is not deleted.`)) return;
+    deleteBlueprintProject(record.id);
+    setProjects(listBlueprintProjects());
+    if (project?.id === record.id) setProject(undefined);
+    announce(`Deleted saved blueprint "${record.name}". The active recovery draft remains available.`, "info");
   }
 
   async function exportBlueprint() {
@@ -391,6 +472,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     checkpointRecovery();
     setHistory((current) => replaceWorkspaceDocument(current, record.document, record.profileId));
     setProject(record);
+    setDocumentSource(record.source);
     announce(`Opened “${record.name}”.`);
   }
 
@@ -416,16 +498,17 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }
 
   return <div className="bpw-page">
-    <header className="page-header bpw-heading-d1"><div><span className="eyebrow">PHASE 8D2 · FACTORIO-STYLE CONSTRUCTION CONTROLS</span><h1>Blueprint Workspace</h1><p>Build directly on the accelerated canvas with scoped shortcuts, drag placement, marquee selection, group editing, and a familiar build menu while retaining the compatibility editor.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
+    <header className="page-header bpw-heading-d1"><div><span className="eyebrow">PHASE 8D3 · BLUEPRINT LIBRARY & WORKSPACE SCALE</span><h1>Blueprint Studio</h1><p>Build with the accelerated editor, keep named and searchable local blueprints with recoverable revisions, and tune the companion interface for a readable desktop workspace.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
     <header className="page-header bpw-heading"><div><span className="eyebrow">PHASE 8C · RELIABLE VISUAL BLUEPRINT EDITOR</span><h1>Blueprint Workspace</h1><p>Paste to import, build with recognizable local Factorio icons, box-select groups, validate continuously, and export from one recoverable document.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
 
     <section className="content-card bpw-toolbar" aria-label="Blueprint document actions">
-      <button onClick={() => { checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); }}>New <kbd>Ctrl+N</kbd></button>
+      <button onClick={() => { checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); }}>New <kbd>Ctrl+N</kbd></button>
       <button className={showImport ? "active" : ""} onClick={() => { setShowImport((value) => !value); announce("Import panel toggled.", "info"); }}>Import</button>
       <button className={showGenerate ? "active" : ""} onClick={() => { setShowGenerate((value) => !value); announce("Generator panel toggled.", "info"); }}>Generate</button>
       <button disabled={!history.past.length} title={!history.past.length ? "No edit is available to undo" : "Undo last edit"} onClick={() => { setHistory(undoWorkspace); announce("Undo applied."); }}>Undo <kbd>Ctrl+Z</kbd></button>
       <button disabled={!history.future.length} title={!history.future.length ? "No edit is available to redo" : "Redo last edit"} onClick={() => { setHistory(redoWorkspace); announce("Redo applied."); }}>Redo <kbd>Ctrl+Y</kbd></button>
-      <button onClick={saveProject}>Save draft</button>
+      <button onClick={() => saveProject()}>Save <kbd>Ctrl+S</kbd></button>
+      <button onClick={() => saveProject(true)}>Save as…</button>
       <button className="primary" disabled={!exportReady || busy === "export"} title={!exportReady ? "Resolve blocking validation issues before copying" : "Copy a game-ready blueprint string"} onClick={() => void exportBlueprint()}>{busy === "export" ? "Copying…" : "Copy blueprint"}</button>
     </section>
     <p key={status.revision} className={`bpw-status ${status.tone}`} role={status.tone === "error" ? "alert" : "status"} aria-live="polite"><i />{status.message}</p>
@@ -511,7 +594,21 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       </aside>
     </div>
 
-    <section className="content-card bpw-library"><div className="card-heading"><div><span className="eyebrow">PROJECTS & BLUEPRINTS</span><h2>Local drafts</h2></div><span>{projects.length}/100</span></div>{projects.length ? <div>{projects.map((record) => <article key={record.id}><button onClick={() => openProject(record)}><strong>{record.name}</strong><small>{new Date(record.updatedAt).toLocaleString()} · {record.document.blueprint?.entities?.length ?? 0} entities</small></button><button className="danger" onClick={() => { deleteBlueprintProject(record.id); setProjects(listBlueprintProjects()); if (project?.id === record.id) setProject(undefined); announce(`Deleted local draft “${record.name}”.`); }}>Delete</button></article>)}</div> : <p className="muted-copy">Save the current document to create its first named project checkpoint.</p>}</section>
+    <section className="content-card bpw-library">
+      <div className="card-heading"><div><span className="eyebrow">NAMED BLUEPRINT LIBRARY</span><h2>Saved locally</h2></div><span>{visibleProjects.length}/{projects.length} shown · {projects.length}/100 stored</span></div>
+      <div className="bpw-library-controls">
+        <label>Search<input value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="Name, tag, or source…" /></label>
+        <label>Tag<select value={libraryTag} onChange={(event) => setLibraryTag(event.target.value)}><option value="all">All tags</option>{libraryTags.map((tag) => <option value={tag} key={tag}>{tag}</option>)}</select></label>
+        <button className={favoriteProjectsOnly ? "active" : ""} onClick={() => setFavoriteProjectsOnly((value) => !value)} aria-pressed={favoriteProjectsOnly}>★ Favorites</button>
+      </div>
+      {visibleProjects.length ? <div className="bpw-library-grid">{visibleProjects.map((record) => <article className={`${record.favorite ? "favorite" : ""} ${project?.id === record.id ? "current" : ""}`} key={record.id}>
+        <div className="bpw-project-heading"><button className="bpw-project-open" onClick={() => openProject(record)}><strong>{record.name}</strong><small>{new Date(record.updatedAt).toLocaleString()} · {record.document.blueprint?.entities?.length ?? 0} entities</small></button><button className="bpw-favorite" title={record.favorite ? "Remove favorite" : "Add favorite"} aria-label={record.favorite ? `Remove ${record.name} from favorites` : `Add ${record.name} to favorites`} onClick={() => toggleProjectFavorite(record)}>{record.favorite ? "★" : "☆"}</button></div>
+        <div className="bpw-project-meta"><span>{title(record.source)}</span><span>{record.revisions.length} revision{record.revisions.length === 1 ? "" : "s"}</span>{project?.id === record.id && <span className="current">Open</span>}</div>
+        <div className="bpw-project-tags">{record.tags.length ? record.tags.map((tag) => <button key={tag} onClick={() => { setLibraryTag(tag); setLibraryQuery(""); }}>{tag}</button>) : <span>Untagged</span>}</div>
+        <div className="bpw-project-actions"><button onClick={() => renameProject(record)}>Rename</button><button onClick={() => editProjectTags(record)}>Tags</button><button onClick={() => duplicateSavedProject(record)}>Duplicate</button><button className="danger" onClick={() => deleteSavedProject(record)}>Delete</button></div>
+        {record.revisions.length > 0 && <details className="bpw-revisions"><summary>Recover a prior revision</summary>{record.revisions.map((revision) => <button key={revision.id} onClick={() => restoreProjectRevision(record, revision.id)}><span>{revision.name}</span><small>{new Date(revision.savedAt).toLocaleString()} · {revision.document.blueprint?.entities?.length ?? 0} entities</small></button>)}</details>}
+      </article>)}</div> : <p className="muted-copy">{projects.length ? "No saved blueprints match these filters." : "Use Save or Save as to create the first named local blueprint."}</p>}
+    </section>
   </div>;
 }
 

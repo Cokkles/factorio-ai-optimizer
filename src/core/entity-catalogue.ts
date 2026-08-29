@@ -17,8 +17,9 @@ const entry = (
   category: BlueprintEntityCategory,
   width = 1,
   height = width,
-  shortcut?: string
-): EntityCatalogueEntry => ({ name, label, category, width, height, shortcut, iconPath: `base/graphics/icons/${name}.png`, wikiTitle: label.replaceAll(" ", "_") });
+  shortcut?: string,
+  iconName = name
+): EntityCatalogueEntry => ({ name, label, category, width, height, shortcut, iconPath: `base/graphics/icons/${iconName}.png`, wikiTitle: label.replaceAll(" ", "_") });
 
 // Names and categories follow the vanilla Factorio catalogue. The Wiki is the
 // human-readable reference index; actual artwork is read from the player's own
@@ -66,16 +67,16 @@ export const vanillaEntityCatalogue: readonly EntityCatalogueEntry[] = [
   entry("wooden-chest", "Wooden chest", "logistics"),
   entry("iron-chest", "Iron chest", "logistics"),
   entry("steel-chest", "Steel chest", "logistics", 1, 1, "C"),
-  entry("logistic-chest-passive-provider", "Passive provider chest", "logistics"),
-  entry("logistic-chest-storage", "Storage chest", "logistics"),
-  entry("logistic-chest-requester", "Requester chest", "logistics"),
+  entry("logistic-chest-passive-provider", "Passive provider chest", "logistics", 1, 1, undefined, "passive-provider-chest"),
+  entry("logistic-chest-storage", "Storage chest", "logistics", 1, 1, undefined, "storage-chest"),
+  entry("logistic-chest-requester", "Requester chest", "logistics", 1, 1, undefined, "requester-chest"),
   entry("roboport", "Roboport", "logistics", 4),
-  entry("straight-rail", "Straight rail", "rail", 2),
-  entry("curved-rail-a", "Curved rail", "rail", 4),
+  entry("straight-rail", "Straight rail", "rail", 2, 2, undefined, "rail"),
+  entry("curved-rail-a", "Curved rail", "rail", 4, 4, undefined, "rail"),
   entry("rail-signal", "Rail signal", "rail"),
   entry("rail-chain-signal", "Rail chain signal", "rail"),
   entry("train-stop", "Train stop", "rail", 2),
-  entry("stone-wall", "Wall", "defense"),
+  entry("stone-wall", "Wall", "defense", 1, 1, undefined, "wall"),
   entry("gate", "Gate", "defense"),
   entry("gun-turret", "Gun turret", "defense", 2),
   entry("laser-turret", "Laser turret", "defense", 2),
@@ -83,6 +84,16 @@ export const vanillaEntityCatalogue: readonly EntityCatalogueEntry[] = [
 ] as const;
 
 export const entityCatalogueByName = Object.fromEntries(vanillaEntityCatalogue.map((item) => [item.name, item])) as Readonly<Record<string, EntityCatalogueEntry>>;
+
+/** Snap an entity centre to Factorio's tile lattice for its footprint. */
+export function snapEntityPosition(name: string, x: number, y: number, direction = 0): { x: number; y: number } {
+  const catalogueEntry = entityCatalogueByName[name];
+  const quarterTurn = Math.round(direction / 4) % 2 !== 0;
+  const width = quarterTurn ? catalogueEntry?.height : catalogueEntry?.width;
+  const height = quarterTurn ? catalogueEntry?.width : catalogueEntry?.height;
+  const snapAxis = (value: number, size = 1) => Math.round(value - (size % 2 ? 0.5 : 0)) + (size % 2 ? 0.5 : 0);
+  return { x: snapAxis(x, width), y: snapAxis(y, height) };
+}
 
 export const entityCategoryOrder: readonly BlueprintEntityCategory[] = ["belt", "inserter", "machine", "power", "fluid", "logistics", "rail", "defense", "other"];
 

@@ -6,7 +6,7 @@ import {
   generateBlueprint,
   type BlueprintLayoutFamilyId
 } from "../core/blueprint-generator.ts";
-import { entityCatalogueByName, entityCategoryOrder, factorioWikiUrl, filterEntityCatalogue, vanillaEntityCatalogue } from "../core/entity-catalogue.ts";
+import { entityCatalogueByName, entityCategoryOrder, factorioWikiUrl, filterEntityCatalogue, snapEntityPosition, vanillaEntityCatalogue } from "../core/entity-catalogue.ts";
 import type { BlueprintEntity, BlueprintEntityCategory } from "../core/blueprint-types.ts";
 import {
   addWorkspaceEntity,
@@ -50,7 +50,17 @@ const categoryLabels: Record<BlueprintEntityCategory, string> = {
 };
 const draftKey = "factorio-ai-companion.blueprint-workspace.generator.v1";
 const iconPathKey = "factorio-ai-companion.factorio-data-path.v1";
-const snap = (value: number) => Math.round(value * 2) / 2;
+const snapMove = (value: number) => Math.round(value);
+const gridLine = (from: Point, to: Point): Point[] => {
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+  const steps = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+  if (!steps) return [];
+  return Array.from({ length: steps }, (_, index) => ({
+    x: from.x + Math.round(deltaX * (index + 1) / steps),
+    y: from.y + Math.round(deltaY * (index + 1) / steps)
+  }));
+};
 const title = (value: string) => value.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const inputElement = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 
@@ -74,12 +84,14 @@ interface Point { x: number; y: number }
 
 export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void }) {
   const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialHistory(initialProfileId));
+  const canvasRef = useRef<SVGSVGElement>(null);
   const [tool, setTool] = useState("select");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
   const entityDrag = useRef<null | { pointerId: number; ids: number[]; start: Point }>(null);
   const marqueeDrag = useRef<null | { pointerId: number; start: Point; base: number[]; shift: boolean }>(null);
+  const placementDrag = useRef<null | { pointerId: number; last: Point; count: number; visited: Set<string> }>(null);
   const [marquee, setMarquee] = useState<null | { start: Point; current: Point }>(null);
   const [status, setStatus] = useState({ message: "Recovered drafts remain local. Choose a tool or paste a Factorio blueprint anywhere in the app.", tone: "info" as "info" | "success" | "error" | "pending", revision: 0 });
   const [busy, setBusy] = useState<"import" | "generate" | "export" | "icons" | null>(null);
@@ -121,6 +133,17 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
   useEffect(() => { saveBlueprintRecovery(snapshot); }, [snapshot]);
   useEffect(() => { void refreshIcons(true); }, []);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const zoomCanvas = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setZoom((value) => Math.max(.5, Math.min(3, value * (event.deltaY > 0 ? .9 : 1.1))));
+    };
+    canvas.addEventListener("wheel", zoomCanvas, { passive: false });
+    return () => canvas.removeEventListener("wheel", zoomCanvas);
+  }, []);
   useEffect(() => {
     if (!pendingImport || processedImport.current === pendingImport.id) return;
     processedImport.current = pendingImport.id;
@@ -196,15 +219,20 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }
 
   function screenPoint(svg: SVGSVGElement, clientX: number, clientY: number): Point {
-    const box = svg.getBoundingClientRect();
-    return { x: pan.x - viewWidth / 2 + (clientX - box.left) / box.width * viewWidth, y: pan.y - viewHeight / 2 + (clientY - box.top) / box.height * viewHeight };
+    const screenTransform = svg.getScreenCTM();
+    if (!screenTransform) throw new Error("The blueprint canvas is not ready for pointer input.");
+    const point = new DOMPoint(clientX, clientY).matrixTransform(screenTransform.inverse());
+    return { x: point.x, y: point.y };
   }
 
   function canvasPointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
     const point = screenPoint(event.currentTarget, event.clientX, event.clientY);
     if (tool !== "select") {
-      edit((current) => addWorkspaceEntity(current, { name: tool, x: snap(point.x), y: snap(point.y) }), `${title(tool)} placed at ${snap(point.x)}, ${snap(point.y)}.`);
+      const position = snapEntityPosition(tool, point.x, point.y);
+      edit((current) => addWorkspaceEntity(current, { name: tool, ...position }), `${title(tool)} placed at ${position.x}, ${position.y}.`);
+      placementDrag.current = { pointerId: event.pointerId, last: position, count: 1, visited: new Set([`${position.x}:${position.y}`]) };
+      event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
     event.preventDefault();
@@ -214,11 +242,31 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }
 
   function canvasPointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const placement = placementDrag.current;
+    if (placement && placement.pointerId === event.pointerId && tool !== "select") {
+      const point = screenPoint(event.currentTarget, event.clientX, event.clientY);
+      const position = snapEntityPosition(tool, point.x, point.y);
+      const positions = gridLine(placement.last, position).filter((candidate) => !placement.visited.has(`${candidate.x}:${candidate.y}`));
+      if (positions.length) {
+        const visited = new Set(placement.visited);
+        positions.forEach((candidate) => visited.add(`${candidate.x}:${candidate.y}`));
+        const count = placement.count + positions.length;
+        placementDrag.current = { ...placement, last: position, count, visited };
+        edit((current) => positions.reduce((next, candidate) => addWorkspaceEntity(next, { name: tool, ...candidate }), current), `${title(tool)} drag-building · ${count} placed.`);
+      }
+      return;
+    }
     if (!marqueeDrag.current || marqueeDrag.current.pointerId !== event.pointerId) return;
     setMarquee({ start: marqueeDrag.current.start, current: screenPoint(event.currentTarget, event.clientX, event.clientY) });
   }
 
   function canvasPointerUp(event: React.PointerEvent<SVGSVGElement>) {
+    const placement = placementDrag.current;
+    if (placement && placement.pointerId === event.pointerId) {
+      placementDrag.current = null;
+      announce(placement.count === 1 ? `${title(tool)} placed.` : `${placement.count} ${title(tool)} entities placed along the drag.`);
+      return;
+    }
     const current = marqueeDrag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     const end = screenPoint(event.currentTarget, event.clientX, event.clientY);
@@ -251,7 +299,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     const svg = event.currentTarget.ownerSVGElement;
     if (!current || current.pointerId !== event.pointerId || !svg) return;
     const point = screenPoint(svg, event.clientX, event.clientY);
-    setDragPreview({ ids: current.ids, dx: snap(point.x - current.start.x), dy: snap(point.y - current.start.y) });
+    setDragPreview({ ids: current.ids, dx: snapMove(point.x - current.start.x), dy: snapMove(point.y - current.start.y) });
   }
 
   function endEntityDrag(event: React.PointerEvent<SVGGElement>) {
@@ -259,8 +307,8 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     const svg = event.currentTarget.ownerSVGElement;
     if (!current || current.pointerId !== event.pointerId || !svg) return;
     const point = screenPoint(svg, event.clientX, event.clientY);
-    const dx = snap(point.x - current.start.x);
-    const dy = snap(point.y - current.start.y);
+    const dx = snapMove(point.x - current.start.x);
+    const dy = snapMove(point.y - current.start.y);
     entityDrag.current = null;
     setDragPreview(null);
     if (dx || dy) edit((snapshot) => moveWorkspaceEntities(snapshot, current.ids, dx, dy), `${current.ids.length} selected ${current.ids.length === 1 ? "entity" : "entities"} moved ${dx}, ${dy} tiles.`);
@@ -341,7 +389,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
       <section className="content-card bpw-canvas-card">
         <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected{entityClipboard.length ? ` · ${entityClipboard.length} copied` : ""}</span><button title="Zoom out" onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button title="Zoom in" onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); announce("Canvas centered at 100% zoom.", "info"); }}>Center</button></div>
-        <svg className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { marqueeDrag.current = null; setMarquee(null); }} onWheel={(event) => { event.preventDefault(); setZoom((value) => Math.max(.5, Math.min(3, value * (event.deltaY > 0 ? .9 : 1.1)))); }}>
+        <svg ref={canvasRef} className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { placementDrag.current = null; marqueeDrag.current = null; setMarquee(null); }}>
           <defs><pattern id="bpw-grid-small" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="rgba(118,137,151,.2)" strokeWidth=".035" /></pattern><pattern id="bpw-grid-large" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#bpw-grid-small)" /><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(143,164,177,.24)" strokeWidth=".07" /></pattern></defs>
           <rect x={pan.x - viewWidth} y={pan.y - viewHeight} width={viewWidth * 2} height={viewHeight * 2} fill="url(#bpw-grid-large)" />
           <line x1={pan.x - viewWidth} x2={pan.x + viewWidth} y1="0" y2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" /><line y1={pan.y - viewHeight} y2={pan.y + viewHeight} x1="0" x2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" />

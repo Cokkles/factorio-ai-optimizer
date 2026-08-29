@@ -38,6 +38,7 @@ export function normalizeBlueprintInput(input: string): string {
 export function looksLikeBlueprintInput(input: string): boolean {
   const normalized = normalizeBlueprintInput(input);
   if (/^0[A-Za-z0-9+/]{12,}={0,2}$/.test(normalized)) return true;
+  if (/^0[A-Za-z0-9+/_=-]{8,}$/.test(normalized)) return true;
   if (!normalized.startsWith("{")) return false;
   return /"(?:blueprint|blueprint_book|deconstruction_planner|upgrade_planner)"\s*:/.test(normalized.slice(0, 4_096));
 }

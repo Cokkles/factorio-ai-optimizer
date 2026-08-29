@@ -37,6 +37,7 @@ test("game exports survive common clipboard wrappers and line wrapping", () => {
   assert.equal(normalizeBlueprintInput(wrapped), encoded);
   assert.equal(decodeBlueprint(wrapped).document.blueprint?.label, "Phase 4 circuit cell");
   assert.equal(looksLikeBlueprintInput(wrapped), true);
+  assert.equal(looksLikeBlueprintInput("0not-base64"), true);
   assert.equal(looksLikeBlueprintInput("0.8.2 release notes"), false);
 });
 

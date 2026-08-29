@@ -696,3 +696,56 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .live-state.failed i { background: #e56e65; }
 @media (max-width: 1500px) { .bpw-layout { grid-template-columns: 225px minmax(470px, 1fr) 270px; } }
 @media (max-width: 1200px) { .bpw-layout { grid-template-columns: 220px 1fr; } }
+
+/* Desktop legibility floor for the blueprint editor and live workflow. */
+.bpw-toolbar button, .bpw-canvas-tools button, .bpw-pan button, .bpw-selection-actions button,
+.live-toolbar button, .live-toolbar select { font-size: .7rem; }
+.bpw-status, .bpw-canvas-tools span, .bpw-canvas-tools b, .live-status { font-size: .7rem; }
+.bpw-popover label, .bpw-generate label, .bpw-profile label, .bpw-inspector label,
+.bpw-entity-inspector label, .live-toolbar label, .live-context > label { font-size: .68rem; }
+.bpw-popover textarea, .bpw-generate input, .bpw-generate select, .bpw-profile select,
+.bpw-inspector input, .bpw-entity-inspector input, .bpw-entity-inspector select,
+.live-context textarea { font-size: .72rem; }
+.bpw-palette-item { min-height: 54px; font-size: .72rem; }
+.bpw-palette-item small, .bpw-active-tool span, .bpw-active-tool a,
+.bpw-icon-source, .bpw-icon-source p, .bpw-icon-source small, .bpw-icon-source label,
+.bpw-icon-source button, .bpw-pan > span { font-size: .62rem; }
+.bpw-active-tool strong, .bpw-entity-inspector dt, .bpw-validation span,
+.bpw-diagnostics strong, .live-toolbar small, .live-evidence .card-heading > span,
+.live-context .card-heading > span, .live-evidence-facts span { font-size: .64rem; }
+.bpw-entity-inspector dd, .bpw-diagnostics p, .bpw-diagnostics > p,
+.bpw-library .card-heading > span, .bpw-library article button small,
+.bpw-library article .danger, .live-context textarea, .live-notes p,
+.live-notes time, .live-notes > p { font-size: .68rem; }
+.nav-entry small { font-size: .7rem; }
+.nav-entry em { font-size: .64rem; }
+
+/* Canvas controls and secondary copy remain readable at desktop viewing distance. */
+kbd { font-size: .65rem; }
+.bpw-shortcut-strip span { padding: 8px 10px; font-size: .68rem; }
+.bpw-palette .card-heading > span, .bpw-search span, .bpw-category-tabs button,
+.bpw-popover .card-heading > span { font-size: .65rem; }
+.bpw-search input, .bpw-icon-source input { font-size: .72rem; }
+.bpw-page small { font-size: .68rem; }
+
+/* Live Session is an operational screen, so its event details must be scannable. */
+.live-page .eyebrow { font-size: .72rem; }
+.live-state { min-width: 132px; font-size: .72rem; }
+.live-toolbar strong { font-size: .95rem; }
+.live-toolbar small { font-size: .74rem; line-height: 1.45; }
+.live-toolbar label { font-size: .7rem; }
+.live-status { font-size: .78rem; line-height: 1.45; }
+.live-evidence .card-heading > span, .live-context .card-heading > span { font-size: .7rem; }
+.live-evidence-facts span { font-size: .7rem; }
+.live-empty p { font-size: .8rem; }
+.live-context > label { font-size: .72rem; }
+.live-context textarea { font-size: .82rem; }
+.live-notes article { padding: 11px; }
+.live-notes p { font-size: .78rem; }
+.live-notes time, .live-notes > p { font-size: .68rem; }
+.live-timeline .card-heading button { min-height: 34px; padding: 0 10px; font-size: .68rem; }
+.live-timeline article { grid-template-columns: 10px 1fr auto; gap: 12px; padding: 14px 7px; }
+.live-timeline strong { font-size: .82rem; }
+.live-timeline p { margin: 6px 0; font-size: .76rem; line-height: 1.45; }
+.live-timeline small, .live-timeline time { font-size: .68rem; }
+.live-boundaries { font-size: .74rem; }

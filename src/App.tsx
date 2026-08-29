@@ -130,14 +130,14 @@ export default function App() {
   function handlePreferences(next: PlayerPreferences) { setPreferences(savePlayerPreferences(next)); }
   function handleDensity(next: InterfaceDensity) { localStorage.setItem("factorio-ai-optimizer.interface-density.v1", next); setDensity(next); }
   async function acceptCapture(capture: LiveCaptureEnvelope) {
-    lastCaptureRequest.current = capture.request.requestId;
     bundledCaptureRequest.current = capture.request.requestId;
-    localStorage.setItem(handledCaptureKey, capture.request.requestId);
     try {
       const acknowledgement = await acknowledgeNativeCapture(capture.request.requestId, capture.request.capture.path);
+      lastCaptureRequest.current = capture.request.requestId;
+      localStorage.setItem(handledCaptureKey, capture.request.requestId);
       setCaptureDelivery({ state: "delivered", requestId: capture.request.requestId, detail: acknowledgement.screenshotRemoved ? "Capture retained and acknowledged; the temporary PNG was removed." : "Capture retained and acknowledged.", attempts: captureAttempts.current });
     } catch (reason) {
-      setCaptureDelivery({ state: "delivered", requestId: capture.request.requestId, detail: `Capture retained; cleanup acknowledgement needs attention: ${reason instanceof Error ? reason.message : String(reason)}`, attempts: captureAttempts.current });
+      setCaptureDelivery({ state: "failed", requestId: capture.request.requestId, detail: `Capture retained, but acknowledgement/cleanup failed and will be retried after restart: ${reason instanceof Error ? reason.message : String(reason)}`, attempts: captureAttempts.current });
     }
   }
   function failCapture(capture: LiveCaptureEnvelope, message: string) {

@@ -2,7 +2,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_TELEMETRY_BYTES: u64 = 2_000_000;
 const MAX_CAPTURE_BYTES: u64 = 25_000_000;
@@ -126,14 +126,15 @@ fn factorio_output_path(segments: &[&str]) -> Result<PathBuf, String> {
 fn capture_image_path(relative: &str) -> Result<PathBuf, String> {
     const PREFIX: &str = "factorio-ai-companion/";
     let filename = relative.strip_prefix(PREFIX).ok_or("Capture image path is outside the companion capture directory.")?;
-    if filename.is_empty() || filename.len() > 128 || !filename.starts_with("capture-") || !filename.ends_with(".png") || filename.contains('/') || filename.contains('\\') {
-        return Err("Capture image filename is invalid.".to_string());
-    }
-    let stem = &filename[..filename.len() - 4];
-    if !stem.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_') {
-        return Err("Capture image filename contains unsupported characters.".to_string());
-    }
+    if !valid_capture_filename(filename) { return Err("Capture image filename is invalid.".to_string()); }
     factorio_output_path(&["script-output", "factorio-ai-companion", filename])
+}
+
+fn valid_capture_filename(filename: &str) -> bool {
+    if filename.is_empty() || filename.len() > 128 || !filename.starts_with("capture-") || !filename.ends_with(".png") || filename.contains('/') || filename.contains('\\') {
+        return false;
+    }
+    filename[..filename.len() - 4].chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
 }
 
 fn read_capture_request_document() -> Result<(PathBuf, fs::Metadata, String, CaptureRequestDocument), String> {
@@ -246,6 +247,18 @@ fn acknowledge_capture(request_id: String, capture_path: String) -> Result<Captu
         return Err("Capture acknowledgement does not match the current request.".to_string());
     }
     let screenshot_path = capture_image_path(&capture_path)?;
+    let screenshot_modified = fs::metadata(&screenshot_path).and_then(|metadata| metadata.modified()).ok();
+    let acknowledgement_path = factorio_output_path(&["script-output", "factorio-ai-companion", "capture-ack.json"])?;
+    let acknowledged_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "System time predates the Unix epoch.".to_string())?.as_millis() as u64;
+    let pending_acknowledgement = serde_json::json!({
+        "schemaVersion": 1,
+        "kind": "factorio-ai-companion-capture-ack",
+        "requestId": request_id.clone(),
+        "state": "accepted",
+        "acknowledgedAtMs": acknowledged_at_ms,
+        "cleanupState": "pending"
+    });
+    fs::write(&acknowledgement_path, pending_acknowledgement.to_string()).map_err(|error| format!("Capture acknowledgement could not be written before cleanup: {error}"))?;
     let screenshot_removed = match fs::remove_file(&screenshot_path) {
         Ok(()) => true,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
@@ -257,17 +270,24 @@ fn acknowledge_capture(request_id: String, capture_path: String) -> Result<Captu
         for entry in entries.flatten() {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            if name.starts_with("capture-") && name.ends_with(".png") && entry.path() != screenshot_path {
-                if fs::remove_file(entry.path()).is_ok() { temporary_files_removed += 1; }
+            if valid_capture_filename(&name) && entry.path() != screenshot_path {
+                let is_not_newer = match (screenshot_modified, entry.metadata().and_then(|metadata| metadata.modified()).ok()) {
+                    (Some(accepted), Some(candidate)) => candidate <= accepted,
+                    _ => false,
+                };
+                if is_not_newer && fs::remove_file(entry.path()).is_ok() { temporary_files_removed += 1; }
             }
         }
     }
-    let acknowledgement_path = factorio_output_path(&["script-output", "factorio-ai-companion", "capture-ack.json"])?;
     let acknowledgement = serde_json::json!({
         "schemaVersion": 1,
         "kind": "factorio-ai-companion-capture-ack",
         "requestId": request_id.clone(),
-        "state": "accepted"
+        "state": "accepted",
+        "acknowledgedAtMs": acknowledged_at_ms,
+        "cleanupState": "complete",
+        "screenshotRemoved": screenshot_removed,
+        "temporaryFilesRemoved": temporary_files_removed
     });
     fs::write(&acknowledgement_path, acknowledgement.to_string()).map_err(|error| format!("Capture acknowledgement could not be written: {error}"))?;
     Ok(CaptureAcknowledgement { request_id, screenshot_removed, temporary_files_removed, acknowledgement_path: acknowledgement_path.display().to_string() })
@@ -335,6 +355,9 @@ mod tests {
         assert!(factorio_output_path(&CAPTURE_REQUEST_RELATIVE_PATH).expect("request path").ends_with(PathBuf::from("script-output").join("factorio-ai-companion").join("capture-request.json")));
         assert!(capture_image_path("factorio-ai-companion/capture-1-20-3.png").expect("image path").ends_with(PathBuf::from("script-output").join("factorio-ai-companion").join("capture-1-20-3.png")));
         assert!(capture_image_path("../save.zip").is_err());
+        assert!(valid_capture_filename("capture-1-20-3.png"));
+        assert!(!valid_capture_filename("capture.png"));
+        assert!(!valid_capture_filename("capture-newer.png.tmp"));
     }
 
     #[test]

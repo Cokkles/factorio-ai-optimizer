@@ -19,6 +19,19 @@ Confirm `node -p "require('./package.json').version"` prints `0.8.2`. Launch the
 new desktop build, open **Telemetry Link**, select **Install / update companion
 mod**, restart Factorio, and confirm the Mods screen shows telemetry mod `0.8.2`.
 
+For a read-only transport snapshot during capture testing, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\inspect-capture.ps1
+```
+
+The snapshot reports bounded local paths, file sizes/timestamps, request ID,
+retry count, mod version, session, surface, tick, selected prototype, correlation,
+acknowledgement, and cleanup. It does not read or print screenshot contents. Its
+states distinguish `no-request`, `waiting-for-png`, `processing`, `acknowledged`,
+`failed`, `stale`, and `wrong-session`. Sanitize session identifiers and local
+paths before sharing diagnostics outside the machine.
+
 ## 1. Reliable in-game capture
 
 1. Load a save and select an assembler with a recipe.

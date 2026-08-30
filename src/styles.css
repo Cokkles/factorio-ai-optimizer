@@ -509,10 +509,13 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
 /* Phase 8A unified blueprint workspace */
 .bpw-heading { align-items: center; }
 .bpw-toolbar { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; }
+.bpw-toolbar-group { display: flex; gap: 6px; }
+.bpw-toolbar-group + .bpw-toolbar-group { padding-left: 7px; border-left: 1px solid #3a423c; }
+.bpw-toolbar .bpw-save-actions { margin-left: auto; }
 .bpw-toolbar button, .bpw-canvas-tools button, .bpw-pan button, .bpw-selection-actions button { min-height: 35px; padding: 0 12px; color: #c9d0cb; border: 1px solid #4a514c; border-radius: 5px; background: #202420; font-size: .61rem; font-weight: 900; text-transform: uppercase; }
 .bpw-toolbar button:hover, .bpw-canvas-tools button:hover, .bpw-pan button:hover { border-color: #b56c3e; }
 .bpw-toolbar button:disabled { opacity: .35; }
-.bpw-toolbar .primary { margin-left: auto; color: #161714; border-color: #e59859; background: linear-gradient(#f2ae73, #c46e36); }
+.bpw-toolbar .primary { color: #161714; border-color: #e59859; background: linear-gradient(#f2ae73, #c46e36); }
 .bpw-toolbar .primary:disabled { color: #777; border-color: #4a4e49; background: #252824; }
 .bpw-status { min-height: 22px; margin: 8px 2px; color: #a8b2ab; font-size: .66rem; }
 .bpw-popover, .bpw-generate { margin-bottom: 11px; padding: 12px; border-color: #795033; }
@@ -564,6 +567,12 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
 .bpw-diagnostics article.warning { border-left-color: #e3ae51; }
 .bpw-diagnostics strong { font-size: .56rem; text-transform: uppercase; }
 .bpw-diagnostics p, .bpw-diagnostics > p { margin: 4px 0 0; color: #879189; font-size: .54rem; line-height: 1.45; }
+.bpw-validation-details { margin-top: 12px; padding-top: 8px; border-top: 1px solid #3a413c; }
+.bpw-validation-details > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; cursor: pointer; color: #9ca79f; font-size: .62rem; font-weight: 900; text-transform: uppercase; }
+.bpw-validation-details > summary strong { padding: 4px 6px; border: 1px solid #4a544d; border-radius: 4px; font-size: .58rem; }
+.bpw-validation-details > summary strong.pass { color: #83d398; border-color: #386344; }
+.bpw-validation-details > summary strong.fail { color: #e98279; border-color: #72413d; }
+.bpw-validation-details .bpw-validation { margin-top: 4px; padding-top: 0; border-top: 0; }
 .bpw-library { margin-top: 11px; padding: 13px; }
 .bpw-library .card-heading > span { color: #79847c; font-size: .55rem; font-weight: 900; }
 .bpw-library > div:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; }
@@ -653,6 +662,17 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .bpw-shortcut-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 11px; }
 .bpw-shortcut-strip span { padding: 6px 8px; color: #8d9991; border: 1px solid #364139; border-radius: 4px; background: rgba(19,24,20,.8); font-size: .53rem; font-weight: 800; }
 .bpw-shortcut-strip kbd { margin-right: 4px; }
+.bpw-shortcuts { margin: 0 0 11px; border: 1px solid #354038; border-radius: 5px; background: rgba(19,24,20,.72); }
+.bpw-shortcuts summary { min-height: 38px; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 9px; padding: 0 10px; cursor: pointer; list-style: none; }
+.bpw-shortcuts summary::-webkit-details-marker { display: none; }
+.bpw-shortcuts summary::after { content: "+"; color: #8d9991; font-size: .9rem; }
+.bpw-shortcuts[open] summary::after { content: "–"; }
+.bpw-shortcuts summary > span { padding: 5px 7px; color: #9ba69f; border: 1px solid #414b44; border-radius: 4px; font-size: .64rem; font-weight: 900; }
+.bpw-shortcuts summary > span.active { color: #b7e7c4; border-color: #49825a; background: rgba(45,105,62,.24); }
+.bpw-shortcuts summary strong { color: #c3cbc5; font-size: .67rem; text-transform: uppercase; }
+.bpw-shortcuts summary small { color: #717d75; font-size: .62rem; }
+.bpw-shortcuts .bpw-shortcut-strip { margin: 0; padding: 0 9px 9px; border-top: 1px solid #303a33; }
+.bpw-shortcuts[open] .bpw-shortcut-strip { padding-top: 9px; }
 .bpw-layout { grid-template-columns: 255px minmax(520px, 1fr) 300px; }
 .bpw-palette { min-height: 690px; display: flex; flex-direction: column; }
 .bpw-palette .card-heading > span { color: #819087; font-size: .55rem; font-weight: 900; }
@@ -696,6 +716,7 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .live-state.failed i { background: #e56e65; }
 @media (max-width: 1500px) { .bpw-layout { grid-template-columns: 225px minmax(470px, 1fr) 270px; } }
 @media (max-width: 1200px) { .bpw-layout { grid-template-columns: 220px 1fr; } }
+@media (max-width: 1050px) { .bpw-toolbar .bpw-save-actions { width: 100%; margin-left: 0; padding-top: 7px; padding-left: 0; border-top: 1px solid #3a423c; border-left: 0; } .bpw-toolbar .bpw-save-actions .primary { margin-left: auto; } }
 
 /* Desktop legibility floor for the blueprint editor and live workflow. */
 .bpw-toolbar button, .bpw-canvas-tools button, .bpw-pan button, .bpw-selection-actions button,
@@ -721,8 +742,7 @@ kbd { display: inline-block; min-width: 18px; padding: 2px 4px; color: #c9d1cb; 
 .nav-entry em { font-size: .64rem; }
 
 /* Phase 8D1 advanced canvas foundation */
-.bpw-page > .bpw-heading { display: none; }
-.bpw-heading-d1 { align-items: center; }
+.bpw-heading { align-items: center; }
 .bpw-engine-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 7px 9px; border: 1px solid #39443d; border-radius: 5px; background: #141a16; }
 .bpw-engine-bar > span { color: #89968d; font-size: .66rem; font-weight: 900; text-transform: uppercase; }
 .bpw-engine-switch { display: inline-flex; gap: 4px; }

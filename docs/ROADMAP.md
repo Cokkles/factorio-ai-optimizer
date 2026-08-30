@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target — Version 0.8.2
+## Current acceptance target - Version 0.8.6
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -59,7 +59,8 @@ does not imply the entire future subsystem is finished.
 | 8C | Reliability and editor usability | Acceptance candidate |
 | 8D1 | Advanced canvas and recovery foundation | Automated acceptance candidate |
 | 8D2 | Factorio-style construction controls | Automated acceptance candidate |
-| 8D3 | Named blueprint library and workspace scaling | Automated acceptance candidate |
+| 8D3 | Named blueprint library and workspace scaling | Player accepted |
+| 8E | Blueprint Studio UI consolidation | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -140,7 +141,7 @@ camera/tool restoration, and unsaved-navigation protection.
 
 ## Next deliverable
 
-Phase 9 follows the completed Blueprint Studio checkpoints with conservative
+Phase 9 follows the consolidated Blueprint Studio with conservative
 bottleneck detection and suppressible alerts.
 Installer signing and full prototype import remain parallel tracks.
 
@@ -165,6 +166,15 @@ changing the separate recovery-journal format. The desktop keeps its large,
 resizable 1640x980 starting window and adds a persistent 90%, 100%, 110%, or
 125% interface scale, defaulting new installations to 110% instead of forcing
 fullscreen or trapping focus.
+
+## Phase 8E delivered scope
+
+Version `0.8.6` consolidates Blueprint Studio without changing its document or
+editing semantics. The workspace has one user-facing header, grouped document
+actions, a compact expandable controls reference, concise recovery feedback,
+and validation details that remain collapsed when export is healthy and open
+automatically when work is blocked. Windows testing handoffs now produce the
+versioned NSIS setup executable directly.
 
 ## Phase 8B delivered scope
 

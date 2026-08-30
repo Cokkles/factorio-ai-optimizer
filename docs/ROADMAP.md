@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.7
+## Current acceptance target - Version 0.8.8
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -61,6 +61,7 @@ does not imply the entire future subsystem is finished.
 | 8D2 | Factorio-style construction controls | Automated acceptance candidate |
 | 8D3 | Named blueprint library and workspace scaling | Player accepted |
 | 8E | Blueprint Studio UI consolidation | Automated acceptance candidate |
+| 8F | Navigation and editor shell consolidation | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -177,6 +178,14 @@ automatically when work is blocked. Windows testing handoffs now produce the
 versioned NSIS setup executable directly. Version `0.8.7` corrects the build
 menu presentation so `E` opens a centered, bounded overlay with internal
 scrolling instead of inserting a large panel that displaces the workspace.
+
+## Phase 8F delivered scope
+
+Version `0.8.8` replaces phase-oriented navigation with five player tasks:
+Plan, Blueprint Studio, Library, Live Companion, and an expandable More Tools
+group. Short-height layouts compact descriptions and branding instead of
+scrolling the sidebar, while the Blueprint Studio build inventory uses a denser
+Factorio-style slot grid inside the existing non-displacing overlay.
 
 ## Phase 8B delivered scope
 

@@ -14,7 +14,7 @@ function Invoke-NativeStep {
     }
 }
 
-Write-Host "Factorio AI Companion · Windows build preflight" -ForegroundColor DarkYellow
+Write-Host "Factorio AI Companion - Windows installer build preflight" -ForegroundColor DarkYellow
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     throw "Node.js 22 or newer is required. Install it from https://nodejs.org/."
@@ -28,6 +28,14 @@ Invoke-NativeStep "Dependency installation" { npm ci }
 Invoke-NativeStep "Automated tests" { npm test }
 Invoke-NativeStep "TypeScript validation" { npm run typecheck }
 Invoke-NativeStep "Web production build" { npm run build }
-Invoke-NativeStep "Windows Tauri build" { npm run tauri build }
+Invoke-NativeStep "Windows NSIS installer build" { npm run tauri build -- --bundles nsis }
 
-Write-Host "Windows bundles are under src-tauri\target\release\bundle." -ForegroundColor Green
+$installer = Get-ChildItem "src-tauri\target\release\bundle\nsis\*setup.exe" |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
+if (-not $installer) {
+    throw "The Windows installer build completed without producing an NSIS setup executable."
+}
+
+Write-Host "Windows installer: $($installer.FullName)" -ForegroundColor Green

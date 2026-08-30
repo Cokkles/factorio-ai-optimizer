@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type ViewId = "planner" | "workspace" | "live" | "vision" | "telemetry" | "ratios" | "saved" | "knowledge";
+export type ViewId = "planner" | "workspace" | "live" | "vision" | "telemetry" | "saved" | "knowledge";
 
 interface NavigationEntry {
   id: ViewId;

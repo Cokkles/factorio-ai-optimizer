@@ -76,7 +76,7 @@ export function CompanionPanel({
 
   return (
     <aside className="companion-panel">
-      <div className="companion-header"><div className="companion-orb"><span /></div><div><span className="eyebrow">LOCAL INTENT PLANNER</span><h2>Companion</h2></div><span className="beta-chip">PHASE 3</span></div>
+      <div className="companion-header"><div className="companion-orb"><span /></div><div><span className="eyebrow">LOCAL INTENT PLANNER</span><h2>Ask Companion</h2></div><span className="beta-chip">LOCAL</span></div>
 
       <form className="ask-companion" onSubmit={ask}>
         <label htmlFor="companion-question">Ask Companion</label>

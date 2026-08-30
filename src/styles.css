@@ -365,6 +365,53 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
 .calculated-banner + .metric-grid { padding: 13px; border: 1px solid #405e70; border-radius: 0 0 9px 9px; background: linear-gradient(145deg, #182127, #12181c); }
 .calculated-banner + .metric-grid article { border-color: #3b5260; border-radius: 7px; background: linear-gradient(145deg, rgba(36,49,57,.9), rgba(23,31,36,.95)); }
 
+/* Unified production planning keeps the everyday path short and reveals depth on demand. */
+.planner-page-header { align-items: center; margin-bottom: 18px; }
+.planner-page-header h1 { font-size: clamp(2.15rem, 3.4vw, 3.5rem); }
+.planner-header-actions { flex: none; display: flex; gap: 8px; }
+.planner-mode-tabs { display: grid; grid-template-columns: repeat(2, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; padding: 5px; border: 1px solid #343d37; border-radius: 10px; background: #131714; }
+.planner-mode-tabs button { min-height: 61px; padding: 10px 14px; color: #8d9991; border: 1px solid transparent; border-radius: 7px; background: transparent; text-align: left; }
+.planner-mode-tabs button:hover { color: #f2f4f2; background: #1b211d; }
+.planner-mode-tabs button.active { color: white; border-color: #8f572d; background: linear-gradient(120deg, rgba(198,99,39,.28), rgba(31,28,23,.9)); box-shadow: inset 3px 0 0 var(--orange); }
+.planner-mode-tabs strong, .planner-mode-tabs small { display: block; }
+.planner-mode-tabs strong { font-size: .82rem; }
+.planner-mode-tabs small { margin-top: 4px; color: #778279; font-size: .62rem; }
+.quick-plan-card { display: grid; grid-template-columns: .78fr 1.1fr 1.28fr; gap: 1px; margin-bottom: 10px; padding: 1px; border: 1px solid #80502d; border-radius: 9px; background: #80502d; overflow: hidden; }
+.quick-plan-step { min-width: 0; display: grid; grid-template-columns: 29px 1fr; gap: 9px; align-items: start; padding: 16px; background: linear-gradient(145deg, #211c17, #171715); }
+.quick-plan-step > span { width: 27px; height: 27px; display: grid; place-items: center; color: #1a110b; border-radius: 50%; background: var(--orange); font-size: .69rem; font-weight: 1000; }
+.quick-plan-step label { min-width: 0; }
+.quick-output-control { min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: end; }
+.quick-plan-card input, .quick-plan-card select { border-color: #a45b2d; border-radius: 6px; }
+.belt-target-summary { min-height: 42px; display: grid; align-content: center; padding: 5px 10px; border: 1px solid #6a5139; border-radius: 6px; background: #171815; }
+.belt-target-summary strong, .belt-target-summary small { display: block; }
+.belt-target-summary strong { color: var(--yellow); font-size: .83rem; }
+.belt-target-summary small { margin-top: 2px; color: #7f8a82; font-size: .56rem; }
+.planner-customize { margin-bottom: 10px; border: 1px solid #3b433e; border-radius: 8px; background: rgba(23,27,24,.86); }
+.planner-customize > summary, .common-ratios > summary, .plan-evidence > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; cursor: pointer; list-style: none; }
+.planner-customize > summary::-webkit-details-marker, .common-ratios > summary::-webkit-details-marker, .plan-evidence > summary::-webkit-details-marker { display: none; }
+.planner-customize > summary strong, .planner-customize > summary small { display: block; }
+.planner-customize > summary strong { color: #d6dcd8; font-size: .75rem; }
+.planner-customize > summary small { margin-top: 3px; color: #727d75; font-size: .61rem; }
+.planner-customize > summary > span, .common-ratios > summary > span, .plan-evidence > summary > span { color: #d08a51; font-size: .58rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.planner-customize[open] > summary { border-bottom: 1px solid #80502d; }
+.planner-customize .planner-editable-controls { margin-bottom: 0; border: 0; border-radius: 0 0 8px 8px; }
+.ask-mode-intro { min-height: 126px; display: grid; grid-template-columns: 44px 1fr auto; gap: 16px; align-items: center; margin-bottom: 10px; padding: 20px; border: 1px solid #80502d; border-radius: 9px; background: linear-gradient(120deg, rgba(111,57,29,.25), rgba(23,27,24,.95)); }
+.ask-mode-intro h2 { margin: 5px 0; font-size: 1.1rem; }
+.ask-mode-intro p { max-width: 680px; margin: 0; color: #9aa69e; font-size: .75rem; line-height: 1.55; }
+.ask-mode-current { padding: 8px 10px; color: #e5bd91; border: 1px solid #5c4938; border-radius: 6px; font-size: .63rem; white-space: nowrap; }
+.common-ratios, .plan-evidence { padding: 0; overflow: hidden; }
+.common-ratios > summary, .plan-evidence > summary { min-height: 59px; }
+.common-ratios > summary strong, .plan-evidence > summary strong { display: block; margin-top: 4px; font-size: .78rem; }
+.common-ratios[open] > summary, .plan-evidence[open] > summary { border-bottom: 1px solid var(--line); }
+.common-ratios .ratio-grid { margin: 0; padding: 0 16px 16px; }
+.ratio-reference-controls { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 18px; align-items: center; padding: 15px 16px; }
+.ratio-reference-controls p, .ratio-caution { margin: 0; color: #828e86; font-size: .67rem; line-height: 1.5; }
+.ratio-caution { padding: 0 16px 16px; }
+.plan-evidence > .warning-list, .plan-evidence > .assumption-list, .plan-evidence > .calculation-key, .plan-evidence > .power-note { margin-right: 16px; margin-left: 16px; }
+.plan-evidence > .warning-list { margin-top: 15px; }
+.plan-evidence > .power-note, .plan-evidence > .calculation-key { margin-bottom: 16px; }
+.calculation-key { color: #6f7b73; font-size: .61rem; }
+
 @media (max-width: 1500px) {
   .generator-layout { grid-template-columns: minmax(320px, .88fr) minmax(470px, 1.3fr); }
   .generator-metrics { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
@@ -375,6 +422,12 @@ tbody tr:first-child { background: rgba(239,140,47,.07); }
   .content-column { grid-column: 2; }
   .companion-panel { grid-column: 2; }
   .generator-layout { grid-template-columns: minmax(310px, .78fr) minmax(460px, 1.2fr); }
+}
+
+@media (max-width: 1180px) {
+  .quick-plan-card { grid-template-columns: 1fr 1fr; }
+  .quick-plan-step.output-step { grid-column: 1 / -1; }
+  .planner-page-header { align-items: flex-end; }
 }
 
 /* Phase 6 explicit capture and evidence-bounded vision */

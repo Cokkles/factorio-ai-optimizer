@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.8
+## Current acceptance target - Version 0.8.9
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -40,7 +40,7 @@ does not imply the entire future subsystem is finished.
 - ✅ Application-wide paste-to-import with clipboard-wrapper normalization
 - ✅ Searchable visual entity catalogue backed by the player's local Factorio artwork
 - ✅ Marquee selection, group drag, internal copy/paste, shortcuts, and visible action feedback
-- ✅ 102 automated tests
+- ✅ 114 automated tests
 
 ## Phase status
 
@@ -62,6 +62,7 @@ does not imply the entire future subsystem is finished.
 | 8D3 | Named blueprint library and workspace scaling | Player accepted |
 | 8E | Blueprint Studio UI consolidation | Automated acceptance candidate |
 | 8F | Navigation and editor shell consolidation | Automated acceptance candidate |
+| 8G | Unified production planning | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -186,6 +187,16 @@ Plan, Blueprint Studio, Library, Live Companion, and an expandable More Tools
 group. Short-height layouts compact descriptions and branding instead of
 scrolling the sidebar, while the Blueprint Studio build inventory uses a denser
 Factorio-style slot grid inside the existing non-displacing overlay.
+
+## Phase 8G delivered scope
+
+Version `0.8.9` combines Production Planner and Ratio Lab into one player task.
+Quick Calculate asks for only the game version, final item, and output goal;
+margin, machine, belt, module, and beacon choices remain available under an
+optional Customize section. Ask Companion updates the same deterministic plan
+through the existing local intent parser, and its right rail appears only while
+that mode is active. Common drill, furnace, and belt ratios remain available as
+an expandable reference inside Plan rather than a competing navigation item.
 
 ## Phase 8B delivered scope
 

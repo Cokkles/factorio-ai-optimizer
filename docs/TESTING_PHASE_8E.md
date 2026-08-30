@@ -15,7 +15,7 @@ npm audit --audit-level=high
 
 ## Consolidated workspace
 
-1. Install version 0.8.6 and open Blueprint Studio.
+1. Install version 0.8.7 and open Blueprint Studio.
 2. Confirm one page heading and one grouped document toolbar are visible.
 3. Confirm New, Import, Generate, Undo, Redo, Save, Save as, and Export
    blueprint remain reachable and behave as in version 0.8.5.
@@ -28,6 +28,9 @@ npm audit --audit-level=high
    groups wrap without overlap or hiding Export blueprint.
 8. Repeat placement, drag, selection, undo, clipboard, named save, library open,
    compatibility switch, and export smoke checks.
+9. Press `E` and confirm the build menu overlays the workspace without moving
+   the canvas, palette, or inspector. Confirm its entity grid scrolls internally
+   and Escape, Close, and clicking the backdrop all restore canvas focus.
 
 Record the Windows display scale, app UI scale, window dimensions, and any
 clipping or unexpected behavior. Do not publish private blueprint strings.

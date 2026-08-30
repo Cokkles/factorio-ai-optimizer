@@ -527,14 +527,16 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
     <details className="bpw-shortcuts" aria-label="Editor shortcuts"><summary><span className={editorFocused ? "active" : ""}>{editorFocused ? "Canvas shortcuts active" : "Click canvas for shortcuts"}</span><strong>Controls</strong><small>Build, select, transform, and clipboard keys</small></summary><div className="bpw-shortcut-strip"><span><kbd>E</kbd> Build</span><span><kbd>V</kbd> Select</span><span>Drag empty grid · box select</span><span><kbd>Shift</kbd> add/remove</span><span>Drag selected · move group</span><span><kbd>R</kbd> Rotate</span><span><kbd>F / G</kbd> Flip</span><span><kbd>Del</kbd> Delete</span><span><kbd>Ctrl+C / V</kbd> Copy / paste</span><span><kbd>Arrows</kbd> Nudge</span><span><kbd>Esc</kbd> Cancel / release</span></div></details>
 
-    {showBuildMenu && canvasEngine === "advanced" && <section className="content-card bpw-build-menu" role="dialog" aria-modal="false" aria-label="Factorio-style entity build menu">
-      <div className="card-heading"><div><span className="eyebrow">BUILD MENU</span><h2>Choose an entity</h2></div><button className="ghost-button" onClick={closeBuildMenu} aria-label="Close build menu">Close <kbd>Esc</kbd></button></div>
-      <label className="bpw-search"><span>Find an entity</span><input autoFocus value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
-      <div className="bpw-category-tabs" aria-label="Entity categories"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
-      <div className="bpw-build-grid">{visiblePalette.map((item) => <button key={item.name} disabled={!editable} className={tool === item.name ? "active" : ""} title={`${item.label} · ${item.name}`} onClick={() => { setTool(item.name); closeBuildMenu(); announce(`${item.label} tool active. Click or drag on the canvas to build.`, "info"); }}>{iconMap[item.name] ? <img src={iconMap[item.name]} alt="" /> : <span className="bpw-fallback-icon" style={{ background: colors[item.category] }}>{item.label.slice(0, 2).toUpperCase()}</span>}<span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button>)}</div>
-      {!visiblePalette.length && <p className="bpw-empty">No entities match the current filters.</p>}
-      <p className="bpw-build-menu-help">Choose an item to build. Press Escape to close the menu.</p>
-    </section>}
+    {showBuildMenu && canvasEngine === "advanced" && <div className="bpw-build-menu-layer" onPointerDown={(event) => { if (event.target === event.currentTarget) closeBuildMenu(); }}>
+      <section className="content-card bpw-build-menu" role="dialog" aria-modal="true" aria-label="Factorio-style entity build menu">
+        <div className="card-heading"><div><span className="eyebrow">BUILD MENU</span><h2>Choose an entity</h2></div><button className="ghost-button" onClick={closeBuildMenu} aria-label="Close build menu">Close <kbd>Esc</kbd></button></div>
+        <label className="bpw-search"><span>Find an entity</span><input autoFocus value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
+        <div className="bpw-category-tabs" aria-label="Entity categories"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
+        <div className="bpw-build-grid">{visiblePalette.map((item) => <button key={item.name} disabled={!editable} className={tool === item.name ? "active" : ""} title={`${item.label} · ${item.name}`} onClick={() => { setTool(item.name); closeBuildMenu(); announce(`${item.label} tool active. Click or drag on the canvas to build.`, "info"); }}>{iconMap[item.name] ? <img src={iconMap[item.name]} alt="" /> : <span className="bpw-fallback-icon" style={{ background: colors[item.category] }}>{item.label.slice(0, 2).toUpperCase()}</span>}<span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button>)}</div>
+        {!visiblePalette.length && <p className="bpw-empty">No entities match the current filters.</p>}
+        <p className="bpw-build-menu-help">Choose an item to build. Press Escape or click outside to close.</p>
+      </section>
+    </div>}
 
     <div className="bpw-layout">
       <aside className={`content-card bpw-palette ${!editable ? "disabled" : ""}`}>

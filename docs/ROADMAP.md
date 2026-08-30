@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.6
+## Current acceptance target - Version 0.8.7
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -174,7 +174,9 @@ editing semantics. The workspace has one user-facing header, grouped document
 actions, a compact expandable controls reference, concise recovery feedback,
 and validation details that remain collapsed when export is healthy and open
 automatically when work is blocked. Windows testing handoffs now produce the
-versioned NSIS setup executable directly.
+versioned NSIS setup executable directly. Version `0.8.7` corrects the build
+menu presentation so `E` opens a centered, bounded overlay with internal
+scrolling instead of inserting a large panel that displaces the workspace.
 
 ## Phase 8B delivered scope
 

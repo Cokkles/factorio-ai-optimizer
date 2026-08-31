@@ -1,6 +1,5 @@
 local OUTPUT_PATH = "factorio-ai-companion/telemetry.json"
 local CAPTURE_REQUEST_PATH = "factorio-ai-companion/capture-request.json"
-local CAPTURE_IMAGE_PATH = "factorio-ai-companion/capture.png"
 local CAPTURE_BUTTON_NAME = "factorio-ai-companion-send-view"
 local SCHEMA_VERSION = 1
 local PROTOCOL_VERSION = 1
@@ -173,7 +172,7 @@ local function build_snapshot(player)
     kind = "factorio-ai-companion-snapshot",
     mod = {
       name = "factorio-ai-companion-telemetry",
-      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.8.1",
+      version = script.active_mods["factorio-ai-companion-telemetry"] or "0.8.2",
       protocolVersion = PROTOCOL_VERSION
     },
     capabilities = {
@@ -241,11 +240,14 @@ end
 
 local function request_capture(player)
   if not player or not player.valid or not player.connected then return end
+  storage.capture_sequence = (storage.capture_sequence or 0) + 1
   local snapshot = build_snapshot(player)
   helpers.write_file(OUTPUT_PATH, helpers.table_to_json(snapshot), false, player.index)
+  local capture_id = tostring(player.index) .. "-" .. tostring(game.tick) .. "-" .. tostring(storage.capture_sequence)
+  local capture_path = "factorio-ai-companion/capture-" .. capture_id .. ".png"
   game.take_screenshot({
     player = player,
-    path = CAPTURE_IMAGE_PATH,
+    path = capture_path,
     show_gui = true,
     show_entity_info = true,
     anti_alias = true,
@@ -264,7 +266,7 @@ local function request_capture(player)
   local request = {
     schemaVersion = 1,
     kind = "factorio-ai-companion-capture-request",
-    requestId = session_id .. "-tick-" .. game.tick,
+    requestId = session_id .. "-capture-" .. capture_id,
     mod = snapshot.mod,
     game = { version = snapshot.game.version, tick = game.tick, sessionId = session_id },
     player = {
@@ -274,10 +276,11 @@ local function request_capture(player)
       position = position(player.position)
     },
     selected = selected,
-    capture = { path = CAPTURE_IMAGE_PATH, showGui = true }
+    capture = { path = capture_path, showGui = true },
+    telemetry = snapshot
   }
   helpers.write_file(CAPTURE_REQUEST_PATH, helpers.table_to_json(request), false, player.index)
-  player.create_local_flying_text({ text = "Sent current view to Factorio AI Companion", create_at_cursor = true })
+  player.create_local_flying_text({ text = "Companion capture queued · " .. capture_id, create_at_cursor = true })
 end
 
 local function initialize()

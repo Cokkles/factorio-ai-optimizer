@@ -301,6 +301,17 @@ Workspace improvement handoff. Continuous capture, autonomous game control,
 voice, native global hotkeys, and proactive alerts remain outside this
 checkpoint.
 
+### Phase 8C current status
+
+Acceptance candidate in version `0.8.2`: request-specific screenshots,
+same-request telemetry embedding, retryable delivery states, accepted-capture
+acknowledgement/temporary-file cleanup, application-wide paste-to-import,
+clipboard-wrapper normalization, searchable categorized entity tools, local
+Factorio-install artwork with explicit fallbacks, marquee selection, group
+drag, internal copy/paste, visible shortcuts, and immediate action feedback.
+The Official Factorio Wiki is used only as the reference catalogue; the app
+does not ship or hotlink Wube-owned game art.
+
 ## Phase 9 — Proactive bottleneck detection
 
 ### Purpose

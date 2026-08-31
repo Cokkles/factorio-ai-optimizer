@@ -18,7 +18,7 @@ flowchart TD
     B --> E
 ```
 
-## Implemented components through Phase 7
+## Implemented components through Phase 8C
 
 - `src/core/data.ts`: curated, version-labeled facts and profile boundaries.
 - `src/core/calculator.ts`: validation, dependency expansion, module/beacon,
@@ -28,7 +28,8 @@ flowchart TD
 - `src/core/conversation.ts`: local intent parsing, constraint precedence,
   clarification, unsupported-context handling, and final request validation.
 - `src/core/blueprint-codec.ts`: bounded exchange-string/JSON decoding, format
-  validation, zlib/base64 encoding, and semantic comparison.
+  validation, clipboard-wrapper normalization, zlib/base64 encoding, and
+  semantic comparison.
 - `src/core/blueprint-analyzer.ts`: nested-container traversal, entity graphs,
   bills of materials, profile-backed estimates, and structural diagnostics.
 - `src/core/blueprint-generator.ts`: bounded family registry, capacity and flow
@@ -46,6 +47,15 @@ flowchart TD
   force-context display, disconnect recovery, bounded timeline, and conflict UI.
 - `src/core/blueprint-types.ts`: loss-preserving JSON boundary and structured
   analysis report contracts.
+- `src/core/entity-catalogue.ts`: Wiki-referenced vanilla palette metadata,
+  categories, footprint hints, search, and local-art paths without bundled game
+  assets.
+- `src/components/BlueprintWorkspace.tsx`: unified paste/import, generation,
+  visual canvas, marquee/group editing, shortcuts, validation, recovery, and
+  export surface.
+- `src/components/LiveCompanion.tsx`: explicit capture delivery state,
+  same-request evidence correlation, retention, session context, and blueprint
+  handoff.
 - `src/components/BlueprintAnalyzer.tsx`: local import, last-valid-result
   recovery, reports, and round-trip export.
 - `src/components/BlueprintGenerator.tsx`: editable constraints, read-only
@@ -59,7 +69,8 @@ flowchart TD
 - `src/storage/vision.ts`: observation metadata in local storage and exact
   retained evidence crops in local IndexedDB, with bounded retention and clear.
 - `src-tauri`: native shell, database boundary, fixed-path telemetry reader,
-  and explicit embedded-mod installer.
+  bounded request-specific capture reader/acknowledger, local Factorio artwork
+  reader, and explicit embedded-mod installer.
 
 ## Conversational pipeline
 

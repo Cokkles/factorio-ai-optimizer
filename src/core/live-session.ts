@@ -14,6 +14,7 @@ export interface CaptureRequest {
   player: { index: number; force: string; surface: string; position: { x: number; y: number } };
   selected: null | { name: string; type: string; position: { x: number; y: number } };
   capture: { path: string; showGui: boolean };
+  telemetry: Record<string, unknown>;
 }
 
 export type LiveEventKind = "session-start" | "capture" | "telemetry" | "goal" | "note" | "quiet-mode" | "blueprint-handoff";
@@ -79,7 +80,8 @@ export function parseCaptureRequest(input: string): CaptureRequest {
     && object(game) && typeof game.version === "string" && whole(game.tick) && typeof game.sessionId === "string" && game.sessionId.length > 0
     && object(player) && whole(player.index) && typeof player.force === "string" && typeof player.surface === "string" && position(player.position)
     && (selected === null || (object(selected) && typeof selected.name === "string" && typeof selected.type === "string" && position(selected.position)))
-    && object(capture) && capture.path === "factorio-ai-companion/capture.png" && typeof capture.showGui === "boolean";
+    && object(capture) && typeof capture.path === "string" && /^factorio-ai-companion\/capture-[a-zA-Z0-9_-]+\.png$/.test(capture.path) && typeof capture.showGui === "boolean"
+    && object(value.telemetry);
   if (!valid) throw new LiveSessionError("Capture request is incomplete or contains unsupported field values.", "invalid-capture-shape");
   return value as unknown as CaptureRequest;
 }

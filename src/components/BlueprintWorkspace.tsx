@@ -6,16 +6,20 @@ import {
   generateBlueprint,
   type BlueprintLayoutFamilyId
 } from "../core/blueprint-generator.ts";
+import { entityCatalogueByName, entityCategoryOrder, factorioWikiUrl, filterEntityCatalogue, snapEntityPosition, vanillaEntityCatalogue } from "../core/entity-catalogue.ts";
 import type { BlueprintEntity, BlueprintEntityCategory } from "../core/blueprint-types.ts";
 import {
   addWorkspaceEntity,
   analyzeWorkspace,
   applyWorkspaceEdit,
+  copyWorkspaceEntities,
   createBlankBlueprint,
   createWorkspaceHistory,
   deleteWorkspaceEntities,
   duplicateWorkspaceEntities,
+  entityNumbersInBounds,
   moveWorkspaceEntities,
+  pasteWorkspaceEntities,
   redoWorkspace,
   replaceWorkspaceDocument,
   rotateWorkspaceEntities,
@@ -27,6 +31,7 @@ import {
 } from "../core/blueprint-workspace.ts";
 import { profiles } from "../core/data.ts";
 import { SAMPLE_CIRCUIT_BLUEPRINT } from "../core/blueprint-fixtures.ts";
+import { loadLocalFactorioIcons } from "../integrations/factorio-icons.ts";
 import {
   deleteBlueprintProject,
   listBlueprintProjects,
@@ -35,26 +40,29 @@ import {
   saveBlueprintRecovery
 } from "../storage/blueprints.ts";
 
-const palette: Array<{ name: string; label: string; category: BlueprintEntityCategory }> = [
-  { name: "transport-belt", label: "Belt", category: "belt" },
-  { name: "underground-belt", label: "Underground", category: "belt" },
-  { name: "splitter", label: "Splitter", category: "belt" },
-  { name: "fast-inserter", label: "Inserter", category: "inserter" },
-  { name: "assembling-machine-2", label: "Assembler", category: "machine" },
-  { name: "steel-furnace", label: "Furnace", category: "machine" },
-  { name: "medium-electric-pole", label: "Power pole", category: "power" },
-  { name: "pipe", label: "Pipe", category: "fluid" },
-  { name: "steel-chest", label: "Chest", category: "logistics" }
-];
-
 const colors: Record<BlueprintEntityCategory, string> = {
   machine: "#d88742", belt: "#5a7898", inserter: "#e2b650", power: "#6ac887",
   fluid: "#4ca9b8", rail: "#a19586", logistics: "#b178ca", defense: "#cc6860", other: "#79817d"
 };
-
+const categoryLabels: Record<BlueprintEntityCategory, string> = {
+  machine: "Machines", belt: "Belts", inserter: "Inserters", power: "Power", fluid: "Fluids",
+  rail: "Rail", logistics: "Logistics", defense: "Defense", other: "Other"
+};
 const draftKey = "factorio-ai-companion.blueprint-workspace.generator.v1";
-const snap = (value: number) => Math.round(value * 2) / 2;
+const iconPathKey = "factorio-ai-companion.factorio-data-path.v1";
+const snapMove = (value: number) => Math.round(value);
+const gridLine = (from: Point, to: Point): Point[] => {
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+  const steps = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+  if (!steps) return [];
+  return Array.from({ length: steps }, (_, index) => ({
+    x: from.x + Math.round(deltaX * (index + 1) / steps),
+    y: from.y + Math.round(deltaY * (index + 1) / steps)
+  }));
+};
 const title = (value: string) => value.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const inputElement = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 
 async function copyText(value: string): Promise<void> {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
@@ -62,30 +70,31 @@ async function copyText(value: string): Promise<void> {
 }
 
 function categoryFor(name: string): BlueprintEntityCategory {
-  if (/belt|splitter/.test(name)) return "belt";
-  if (/inserter/.test(name)) return "inserter";
-  if (/assembling|furnace|chemical|refinery|centrifuge/.test(name)) return "machine";
-  if (/pole|substation/.test(name)) return "power";
-  if (/pipe|pump|tank/.test(name)) return "fluid";
-  if (/chest|robot|roboport/.test(name)) return "logistics";
-  if (/rail|train|signal/.test(name)) return "rail";
-  return "other";
+  return entityCatalogueByName[name]?.category
+    ?? (/belt|splitter/.test(name) ? "belt" : /inserter/.test(name) ? "inserter" : /assembling|furnace|chemical|refinery|centrifuge/.test(name) ? "machine" : /pole|substation/.test(name) ? "power" : /pipe|pump|tank/.test(name) ? "fluid" : /chest|robot|roboport/.test(name) ? "logistics" : /rail|train|signal/.test(name) ? "rail" : "other");
 }
 
 function initialHistory(profileId: string): BlueprintWorkspaceHistory {
   const recovered = loadBlueprintRecovery();
-  if (recovered) return createWorkspaceHistory(recovered.document, recovered.profileId);
-  return createWorkspaceHistory(createBlankBlueprint(), profileId);
+  return createWorkspaceHistory(recovered?.document ?? createBlankBlueprint(), recovered?.profileId ?? profileId);
 }
 
-export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: string }) {
+interface PendingImport { id: string; text: string }
+interface Point { x: number; y: number }
+
+export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void }) {
   const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialHistory(initialProfileId));
-  const [tool, setTool] = useState<string>("select");
+  const canvasRef = useRef<SVGSVGElement>(null);
+  const [tool, setTool] = useState("select");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
-  const drag = useRef<null | { pointerId: number; ids: number[]; startX: number; startY: number }>(null);
-  const [status, setStatus] = useState("Recovered drafts remain local. Choose an entity or import/generate a blueprint.");
+  const entityDrag = useRef<null | { pointerId: number; ids: number[]; start: Point }>(null);
+  const marqueeDrag = useRef<null | { pointerId: number; start: Point; base: number[]; shift: boolean }>(null);
+  const placementDrag = useRef<null | { pointerId: number; last: Point; count: number; visited: Set<string> }>(null);
+  const [marquee, setMarquee] = useState<null | { start: Point; current: Point }>(null);
+  const [status, setStatus] = useState({ message: "Recovered drafts remain local. Choose a tool or paste a Factorio blueprint anywhere in the app.", tone: "info" as "info" | "success" | "error" | "pending", revision: 0 });
+  const [busy, setBusy] = useState<"import" | "generate" | "export" | "icons" | null>(null);
   const [importDraft, setImportDraft] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [showGenerate, setShowGenerate] = useState(false);
@@ -93,6 +102,13 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
   const [targetRate, setTargetRate] = useState(450);
   const [project, setProject] = useState<BlueprintProjectRecord | undefined>();
   const [projects, setProjects] = useState<BlueprintProjectRecord[]>(() => listBlueprintProjects());
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [paletteCategory, setPaletteCategory] = useState<BlueprintEntityCategory | "all">("all");
+  const [entityClipboard, setEntityClipboard] = useState<BlueprintEntity[]>([]);
+  const [factorioDataPath, setFactorioDataPath] = useState(() => localStorage.getItem(iconPathKey) ?? "");
+  const [iconMap, setIconMap] = useState<Record<string, string>>({});
+  const [iconStatus, setIconStatus] = useState("Using labelled fallbacks until local Factorio artwork is found.");
+  const processedImport = useRef("");
   const [liveIntent] = useState<null | { goal?: string; selectedEntity?: string | null; surface?: string | null; createdAt?: string }>(() => {
     try { return JSON.parse(localStorage.getItem("factorio-ai-companion.blueprint-intent.v1") ?? "null"); } catch { return null; }
   });
@@ -100,6 +116,8 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
   const editable = Boolean(snapshot.document.blueprint);
   const entities = snapshot.document.blueprint?.entities ?? [];
   const selected = entities.filter((entity) => snapshot.selection.includes(entity.entity_number));
+  const visiblePalette = useMemo(() => filterEntityCatalogue(paletteQuery, paletteCategory), [paletteQuery, paletteCategory]);
+  const activeCatalogueEntry = entityCatalogueByName[tool];
 
   const reportState = useMemo(() => {
     try { return { report: analyzeWorkspace(snapshot), error: "" }; }
@@ -107,25 +125,84 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
   }, [snapshot]);
   const blocking = reportState.report?.diagnostics.filter((entry) => entry.severity === "error") ?? [];
   const exportReady = Boolean(reportState.report?.roundTrip.semanticallyEquivalent && !blocking.length);
+  const viewWidth = 48 / zoom;
+  const viewHeight = 32 / zoom;
+  const viewBox = `${pan.x - viewWidth / 2} ${pan.y - viewHeight / 2} ${viewWidth} ${viewHeight}`;
+
+  const announce = (message: string, tone: typeof status.tone = "success") => setStatus((current) => ({ message, tone, revision: current.revision + 1 }));
 
   useEffect(() => { saveBlueprintRecovery(snapshot); }, [snapshot]);
+  useEffect(() => { void refreshIcons(true); }, []);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const zoomCanvas = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setZoom((value) => Math.max(.5, Math.min(3, value * (event.deltaY > 0 ? .9 : 1.1))));
+    };
+    canvas.addEventListener("wheel", zoomCanvas, { passive: false });
+    return () => canvas.removeEventListener("wheel", zoomCanvas);
+  }, []);
+  useEffect(() => {
+    if (!pendingImport || processedImport.current === pendingImport.id) return;
+    processedImport.current = pendingImport.id;
+    setImportDraft(pendingImport.text);
+    setShowImport(true);
+    importBlueprintText(pendingImport.text, "Pasted blueprint");
+    onPendingImportHandled(pendingImport.id);
+  }, [pendingImport]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (inputElement(event.target)) return;
+      const lower = event.key.toLowerCase();
+      if (event.ctrlKey && lower === "n") { event.preventDefault(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint."); return; }
+      if (event.ctrlKey && lower === "z") { event.preventDefault(); setHistory(event.shiftKey ? redoWorkspace : undoWorkspace); announce(event.shiftKey ? "Redo applied." : "Undo applied."); return; }
+      if (event.ctrlKey && lower === "y") { event.preventDefault(); setHistory(redoWorkspace); announce("Redo applied."); return; }
+      if (event.ctrlKey && lower === "c" && snapshot.selection.length) { event.preventDefault(); const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} selected ${copied.length === 1 ? "entity" : "entities"}.`); return; }
+      if (event.ctrlKey && lower === "v" && entityClipboard.length) { event.preventDefault(); edit((current) => pasteWorkspaceEntities(current, entityClipboard), `Pasted ${entityClipboard.length} ${entityClipboard.length === 1 ? "entity" : "entities"}.`); return; }
+      if ((event.key === "Delete" || event.key === "Backspace") && snapshot.selection.length) { event.preventDefault(); edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned."); return; }
+      if (lower === "r" && snapshot.selection.length) { event.preventDefault(); edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise."); return; }
+      if (event.key.startsWith("Arrow") && snapshot.selection.length) {
+        event.preventDefault();
+        const distance = event.shiftKey ? 5 : 1;
+        const delta = event.key === "ArrowLeft" ? [-distance, 0] : event.key === "ArrowRight" ? [distance, 0] : event.key === "ArrowUp" ? [0, -distance] : [0, distance];
+        edit((current) => moveWorkspaceEntities(current, snapshot.selection, delta[0]!, delta[1]!), `Selection nudged ${distance} tile${distance === 1 ? "" : "s"}.`);
+        return;
+      }
+      if (event.key === "Escape") { setTool("select"); setHistory((current) => selectWorkspaceEntities(current, [])); announce("Select tool active; selection cleared.", "info"); return; }
+      const shortcut = lower === "v" ? "select" : vanillaEntityCatalogue.find((item) => item.shortcut?.toLowerCase() === lower)?.name;
+      if (shortcut && editable) { event.preventDefault(); setTool(shortcut); announce(`${shortcut === "select" ? "Select" : title(shortcut)} tool active.`, "info"); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [snapshot, entityClipboard, editable]);
 
   function edit(operation: Parameters<typeof applyWorkspaceEdit>[1], message: string) {
-    try { setHistory((current) => applyWorkspaceEdit(current, operation)); setStatus(message); }
-    catch (reason) { setStatus(reason instanceof Error ? reason.message : String(reason)); }
+    try { setHistory((current) => applyWorkspaceEdit(current, operation)); announce(message); }
+    catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
   }
 
-  function importBlueprint() {
+  function importBlueprintText(text: string, source = "Import") {
+    setBusy("import");
+    announce(`${source} detected. Decoding locally…`, "pending");
     try {
-      const decoded = decodeBlueprint(importDraft);
+      const decoded = decodeBlueprint(text);
       setHistory((current) => replaceWorkspaceDocument(current, decoded.document));
       setProject(undefined);
       setShowImport(false);
-      setStatus(`Imported ${decoded.kind.replaceAll("_", " ")} locally. Unknown fields remain preserved.`);
-    } catch (reason) { setStatus(reason instanceof Error ? reason.message : String(reason)); }
+      setTool("select");
+      announce(`${source} opened as ${decoded.kind.replaceAll("_", " ")}. ${decoded.document.blueprint?.entities?.length ?? 0} editable entities found.`);
+    } catch (reason) {
+      setShowImport(true);
+      announce(`Import rejected: ${reason instanceof Error ? reason.message : String(reason)} The pasted text remains available for correction.`, "error");
+    } finally { setBusy(null); }
   }
 
   function generate() {
+    setBusy("generate");
+    announce("Generating and validating the selected layout…", "pending");
     try {
       const request = defaultBlueprintGenerationRequest(snapshot.profileId);
       const family = blueprintLayoutFamilies.find((entry) => entry.id === familyId);
@@ -136,31 +213,70 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
       localStorage.setItem(draftKey, familyId);
       setProject(undefined);
       setShowGenerate(false);
-      setStatus(`${result.label} generated and opened as an editable document. ${result.validation.checks.filter((check) => check.passed).length}/${result.validation.checks.length} generation checks passed.`);
-    } catch (reason) { setStatus(reason instanceof Error ? reason.message : String(reason)); }
+      announce(`${result.label} generated. ${result.validation.checks.filter((check) => check.passed).length}/${result.validation.checks.length} generation checks passed.`);
+    } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+    finally { setBusy(null); }
   }
 
-  function place(event: React.MouseEvent<SVGSVGElement>) {
-    if (tool === "select") {
-      if (event.target === event.currentTarget) setHistory((current) => selectWorkspaceEntities(current, []));
+  function screenPoint(svg: SVGSVGElement, clientX: number, clientY: number): Point {
+    const screenTransform = svg.getScreenCTM();
+    if (!screenTransform) throw new Error("The blueprint canvas is not ready for pointer input.");
+    const point = new DOMPoint(clientX, clientY).matrixTransform(screenTransform.inverse());
+    return { x: point.x, y: point.y };
+  }
+
+  function canvasPointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0) return;
+    const point = screenPoint(event.currentTarget, event.clientX, event.clientY);
+    if (tool !== "select") {
+      const position = snapEntityPosition(tool, point.x, point.y);
+      edit((current) => addWorkspaceEntity(current, { name: tool, ...position }), `${title(tool)} placed at ${position.x}, ${position.y}.`);
+      placementDrag.current = { pointerId: event.pointerId, last: position, count: 1, visited: new Set([`${position.x}:${position.y}`]) };
+      event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
-    const box = event.currentTarget.getBoundingClientRect();
-    const viewWidth = 48 / zoom;
-    const viewHeight = 32 / zoom;
-    const x = snap(pan.x - viewWidth / 2 + (event.clientX - box.left) / box.width * viewWidth);
-    const y = snap(pan.y - viewHeight / 2 + (event.clientY - box.top) / box.height * viewHeight);
-    edit((current) => addWorkspaceEntity(current, { name: tool, x, y }), `${title(tool)} placed at ${x}, ${y}.`);
+    event.preventDefault();
+    marqueeDrag.current = { pointerId: event.pointerId, start: point, base: snapshot.selection, shift: event.shiftKey };
+    setMarquee({ start: point, current: point });
+    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function entityPointer(event: React.PointerEvent<SVGGElement>) {
-    const svg = event.currentTarget.ownerSVGElement;
-    if (!svg) return { x: 0, y: 0 };
-    const box = svg.getBoundingClientRect();
-    return {
-      x: pan.x - viewWidth / 2 + (event.clientX - box.left) / box.width * viewWidth,
-      y: pan.y - viewHeight / 2 + (event.clientY - box.top) / box.height * viewHeight
-    };
+  function canvasPointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const placement = placementDrag.current;
+    if (placement && placement.pointerId === event.pointerId && tool !== "select") {
+      const point = screenPoint(event.currentTarget, event.clientX, event.clientY);
+      const position = snapEntityPosition(tool, point.x, point.y);
+      const positions = gridLine(placement.last, position).filter((candidate) => !placement.visited.has(`${candidate.x}:${candidate.y}`));
+      if (positions.length) {
+        const visited = new Set(placement.visited);
+        positions.forEach((candidate) => visited.add(`${candidate.x}:${candidate.y}`));
+        const count = placement.count + positions.length;
+        placementDrag.current = { ...placement, last: position, count, visited };
+        edit((current) => positions.reduce((next, candidate) => addWorkspaceEntity(next, { name: tool, ...candidate }), current), `${title(tool)} drag-building · ${count} placed.`);
+      }
+      return;
+    }
+    if (!marqueeDrag.current || marqueeDrag.current.pointerId !== event.pointerId) return;
+    setMarquee({ start: marqueeDrag.current.start, current: screenPoint(event.currentTarget, event.clientX, event.clientY) });
+  }
+
+  function canvasPointerUp(event: React.PointerEvent<SVGSVGElement>) {
+    const placement = placementDrag.current;
+    if (placement && placement.pointerId === event.pointerId) {
+      placementDrag.current = null;
+      announce(placement.count === 1 ? `${title(tool)} placed.` : `${placement.count} ${title(tool)} entities placed along the drag.`);
+      return;
+    }
+    const current = marqueeDrag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const end = screenPoint(event.currentTarget, event.clientX, event.clientY);
+    marqueeDrag.current = null;
+    setMarquee(null);
+    const moved = Math.abs(end.x - current.start.x) > .15 || Math.abs(end.y - current.start.y) > .15;
+    const boxed = moved ? entityNumbersInBounds(snapshot, { minX: current.start.x, minY: current.start.y, maxX: end.x, maxY: end.y }) : [];
+    const next = current.shift ? boxed.reduce((selection, id) => selection.includes(id) ? selection.filter((value) => value !== id) : [...selection, id], current.base) : boxed;
+    setHistory((history) => selectWorkspaceEntities(history, next));
+    announce(moved ? `${next.length} ${next.length === 1 ? "entity" : "entities"} selected with the box tool.` : current.shift ? "Selection unchanged." : "Selection cleared.", "info");
   }
 
   function beginEntityDrag(event: React.PointerEvent<SVGGElement>, entity: BlueprintEntity) {
@@ -170,118 +286,143 @@ export function BlueprintWorkspace({ initialProfileId }: { initialProfileId: str
       ? snapshot.selection.includes(entity.entity_number) ? snapshot.selection.filter((id) => id !== entity.entity_number) : [...snapshot.selection, entity.entity_number]
       : snapshot.selection.includes(entity.entity_number) ? snapshot.selection : [entity.entity_number];
     setHistory((current) => selectWorkspaceEntities(current, nextSelection));
-    if (!nextSelection.includes(entity.entity_number)) return;
-    const point = entityPointer(event);
-    drag.current = { pointerId: event.pointerId, ids: nextSelection, startX: point.x, startY: point.y };
+    if (!nextSelection.includes(entity.entity_number)) { announce(`${title(entity.name)} removed from selection.`, "info"); return; }
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    entityDrag.current = { pointerId: event.pointerId, ids: nextSelection, start: screenPoint(svg, event.clientX, event.clientY) };
     event.currentTarget.setPointerCapture(event.pointerId);
     setDragPreview({ ids: nextSelection, dx: 0, dy: 0 });
   }
 
   function continueEntityDrag(event: React.PointerEvent<SVGGElement>) {
-    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
-    const point = entityPointer(event);
-    setDragPreview({ ids: drag.current.ids, dx: snap(point.x - drag.current.startX), dy: snap(point.y - drag.current.startY) });
+    const current = entityDrag.current;
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!current || current.pointerId !== event.pointerId || !svg) return;
+    const point = screenPoint(svg, event.clientX, event.clientY);
+    setDragPreview({ ids: current.ids, dx: snapMove(point.x - current.start.x), dy: snapMove(point.y - current.start.y) });
   }
 
   function endEntityDrag(event: React.PointerEvent<SVGGElement>) {
-    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
-    const current = drag.current;
-    const point = entityPointer(event);
-    const dx = snap(point.x - current.startX);
-    const dy = snap(point.y - current.startY);
-    drag.current = null;
+    const current = entityDrag.current;
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!current || current.pointerId !== event.pointerId || !svg) return;
+    const point = screenPoint(svg, event.clientX, event.clientY);
+    const dx = snapMove(point.x - current.start.x);
+    const dy = snapMove(point.y - current.start.y);
+    entityDrag.current = null;
     setDragPreview(null);
-    if (dx || dy) edit((snapshot) => moveWorkspaceEntities(snapshot, current.ids, dx, dy), `Selection moved ${dx}, ${dy} tiles.`);
+    if (dx || dy) edit((snapshot) => moveWorkspaceEntities(snapshot, current.ids, dx, dy), `${current.ids.length} selected ${current.ids.length === 1 ? "entity" : "entities"} moved ${dx}, ${dy} tiles.`);
+    else announce(`${current.ids.length} ${current.ids.length === 1 ? "entity" : "entities"} selected. Drag any selected entity to move the group.`, "info");
   }
 
   function saveProject() {
-    try {
-      const record = saveBlueprintProject(snapshot, project);
-      setProject(record);
-      setProjects(listBlueprintProjects());
-      setStatus(`Saved “${record.name}” locally.`);
-    } catch (reason) { setStatus(reason instanceof Error ? reason.message : String(reason)); }
+    try { const record = saveBlueprintProject(snapshot, project); setProject(record); setProjects(listBlueprintProjects()); announce(`Saved “${record.name}” locally.`); }
+    catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
   }
 
   async function exportBlueprint() {
-    if (!exportReady) { setStatus("Export is blocked until the live validator has no blocking diagnostics and round-trip preservation passes."); return; }
-    try { await copyText(encodeBlueprint(snapshot.document)); setStatus("Validated blueprint copied. Import the string in Factorio."); }
-    catch (reason) { setStatus(reason instanceof Error ? reason.message : String(reason)); }
+    if (!exportReady) { announce("Export is blocked until validation has no blocking diagnostics and round-trip preservation passes.", "error"); return; }
+    setBusy("export");
+    announce("Preparing the validated Factorio exchange string…", "pending");
+    try { await copyText(encodeBlueprint(snapshot.document)); announce("Validated blueprint copied. Paste it into Factorio with its Import string command."); }
+    catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+    finally { setBusy(null); }
+  }
+
+  async function refreshIcons(automatic = false) {
+    setBusy("icons");
+    if (!automatic) announce("Looking for artwork in your local Factorio installation…", "pending");
+    try {
+      const bundle = await loadLocalFactorioIcons(vanillaEntityCatalogue, factorioDataPath);
+      setIconMap(Object.fromEntries(bundle.icons.map((icon) => [icon.name, icon.dataUrl])));
+      setFactorioDataPath(bundle.dataPath);
+      localStorage.setItem(iconPathKey, bundle.dataPath);
+      const message = `${bundle.icons.length} local Factorio icons loaded${bundle.missing.length ? `; ${bundle.missing.length} use labelled fallbacks` : ""}.`;
+      setIconStatus(`${message} Source: ${bundle.dataPath}`);
+      if (!automatic) announce(message);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason);
+      setIconStatus(message);
+      if (!automatic) announce(message, "error");
+    } finally { setBusy(null); }
   }
 
   function openProject(record: BlueprintProjectRecord) {
     setHistory((current) => replaceWorkspaceDocument(current, record.document, record.profileId));
     setProject(record);
-    setStatus(`Opened “${record.name}”.`);
+    announce(`Opened “${record.name}”.`);
   }
 
-  const viewWidth = 48 / zoom;
-  const viewHeight = 32 / zoom;
-  const viewBox = `${pan.x - viewWidth / 2} ${pan.y - viewHeight / 2} ${viewWidth} ${viewHeight}`;
-
   return <div className="bpw-page">
-    <header className="page-header bpw-heading"><div><span className="eyebrow">PHASE 8A · UNIFIED BLUEPRINT DOCUMENT</span><h1>Blueprint Workspace</h1><p>Build, import, generate, inspect, validate, save, and export from one loss-preserving local workspace.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
+    <header className="page-header bpw-heading"><div><span className="eyebrow">PHASE 8C · RELIABLE VISUAL BLUEPRINT EDITOR</span><h1>Blueprint Workspace</h1><p>Paste to import, build with recognizable local Factorio icons, box-select groups, validate continuously, and export from one recoverable document.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
 
-    <section className="content-card bpw-toolbar">
-      <button onClick={() => { setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setStatus("Started a blank blueprint."); }}>New</button>
-      <button onClick={() => setShowImport((value) => !value)}>Import</button>
-      <button onClick={() => setShowGenerate((value) => !value)}>Generate</button>
-      <button disabled={!history.past.length} onClick={() => setHistory(undoWorkspace)}>Undo</button>
-      <button disabled={!history.future.length} onClick={() => setHistory(redoWorkspace)}>Redo</button>
+    <section className="content-card bpw-toolbar" aria-label="Blueprint document actions">
+      <button onClick={() => { setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); announce("Started a blank blueprint."); }}>New <kbd>Ctrl+N</kbd></button>
+      <button className={showImport ? "active" : ""} onClick={() => { setShowImport((value) => !value); announce("Import panel toggled.", "info"); }}>Import</button>
+      <button className={showGenerate ? "active" : ""} onClick={() => { setShowGenerate((value) => !value); announce("Generator panel toggled.", "info"); }}>Generate</button>
+      <button disabled={!history.past.length} title={!history.past.length ? "No edit is available to undo" : "Undo last edit"} onClick={() => { setHistory(undoWorkspace); announce("Undo applied."); }}>Undo <kbd>Ctrl+Z</kbd></button>
+      <button disabled={!history.future.length} title={!history.future.length ? "No edit is available to redo" : "Redo last edit"} onClick={() => { setHistory(redoWorkspace); announce("Redo applied."); }}>Redo <kbd>Ctrl+Y</kbd></button>
       <button onClick={saveProject}>Save draft</button>
-      <button className="primary" disabled={!exportReady} onClick={() => void exportBlueprint()}>Copy blueprint</button>
+      <button className="primary" disabled={!exportReady || busy === "export"} title={!exportReady ? "Resolve blocking validation issues before copying" : "Copy a game-ready blueprint string"} onClick={() => void exportBlueprint()}>{busy === "export" ? "Copying…" : "Copy blueprint"}</button>
     </section>
-    <p className="bpw-status" role="status">{status}</p>
+    <p key={status.revision} className={`bpw-status ${status.tone}`} role={status.tone === "error" ? "alert" : "status"} aria-live="polite"><i />{status.message}</p>
     {liveIntent && <section className="content-card bpw-live-intent"><div><span className="eyebrow">LIVE SESSION HANDOFF</span><strong>{liveIntent.goal || "Inspect and improve the captured factory area"}</strong><small>{liveIntent.selectedEntity ? `Selected: ${title(liveIntent.selectedEntity)}` : "No entity selected"}{liveIntent.surface ? ` · ${liveIntent.surface}` : ""}</small></div><span>Reference evidence remains in Factory Vision</span></section>}
 
-    {showImport && <section className="content-card bpw-popover"><label>Blueprint exchange string or JSON<textarea value={importDraft} onChange={(event) => setImportDraft(event.target.value)} rows={4} /></label><div><button className="save-button" onClick={importBlueprint}>Open on canvas</button><button className="secondary-button" onClick={() => { setImportDraft(encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT)); }}>Load safe fixture</button></div></section>}
-    {showGenerate && <section className="content-card bpw-generate"><label>Verified layout<select value={familyId} onChange={(event) => setFamilyId(event.target.value as BlueprintLayoutFamilyId)}>{blueprintLayoutFamilies.map((family) => <option key={family.id} value={family.id} disabled={family.status !== "verified"}>{family.name}{family.status !== "verified" ? " · planned" : ""}</option>)}</select></label><label>Target per minute<input type="number" min="1" max="1000000000" value={targetRate} onChange={(event) => setTargetRate(Number(event.target.value))} /></label><button className="save-button" onClick={generate}>Generate into workspace</button></section>}
+    {showImport && <section className="content-card bpw-popover"><div className="card-heading"><div><span className="eyebrow">LOCAL IMPORT</span><h2>Paste a Factorio string</h2></div><span>Auto-opens from any page</span></div><label>Blueprint exchange string or JSON<textarea autoFocus value={importDraft} spellCheck={false} onChange={(event) => setImportDraft(event.target.value)} rows={5} placeholder="Paste a Factorio string beginning with 0…" /></label><div><button className="save-button" disabled={busy === "import" || !importDraft.trim()} onClick={() => importBlueprintText(importDraft)}>{busy === "import" ? "Opening…" : "Open blueprint"}</button><button className="secondary-button" onClick={() => { const fixture = encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT); setImportDraft(fixture); announce("Safe fixture loaded. Select Open blueprint to inspect it.", "info"); }}>Load safe fixture</button><button className="secondary-button" onClick={() => { setImportDraft(""); announce("Import field cleared.", "info"); }}>Clear</button></div></section>}
+    {showGenerate && <section className="content-card bpw-generate"><label>Verified layout<select value={familyId} onChange={(event) => setFamilyId(event.target.value as BlueprintLayoutFamilyId)}>{blueprintLayoutFamilies.map((family) => <option key={family.id} value={family.id} disabled={family.status !== "verified"}>{family.name}{family.status !== "verified" ? " · planned" : ""}</option>)}</select></label><label>Target per minute<input type="number" min="1" max="1000000000" value={targetRate} onChange={(event) => setTargetRate(Number(event.target.value))} /></label><button className="save-button" disabled={busy === "generate"} onClick={generate}>{busy === "generate" ? "Generating…" : "Generate into workspace"}</button></section>}
+
+    <section className="bpw-shortcut-strip" aria-label="Editor shortcuts"><span><kbd>V</kbd> Select</span><span>Drag empty grid · box select</span><span><kbd>Shift</kbd> add/remove</span><span>Drag selected · move group</span><span><kbd>R</kbd> Rotate</span><span><kbd>Del</kbd> Delete</span><span><kbd>Ctrl+C / V</kbd> Copy / paste</span><span><kbd>Arrows</kbd> Nudge</span></section>
 
     <div className="bpw-layout">
       <aside className={`content-card bpw-palette ${!editable ? "disabled" : ""}`}>
-        <div className="card-heading"><div><span className="eyebrow">ENTITY PALETTE</span><h2>Build</h2></div></div>
-        <button className={tool === "select" ? "active" : ""} onClick={() => setTool("select")}><i style={{ background: "#e9a064" }} />Select / inspect</button>
-        {palette.map((entry) => <button disabled={!editable} key={entry.name} className={tool === entry.name ? "active" : ""} onClick={() => setTool(entry.name)}><i style={{ background: colors[entry.category] }} />{entry.label}<small>{entry.name}</small></button>)}
+        <div className="card-heading"><div><span className="eyebrow">ENTITY PALETTE</span><h2>Build</h2></div><span>{visiblePalette.length}</span></div>
+        <label className="bpw-search"><span>Find an entity</span><input value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
+        <div className="bpw-category-tabs"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.filter((category) => category !== "other").map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
+        <div className="bpw-palette-list">
+          <button className={`bpw-palette-item ${tool === "select" ? "active" : ""}`} onClick={() => { setTool("select"); announce("Select tool active. Drag an empty part of the grid to box-select.", "info"); }}><span className="bpw-fallback-icon select">⌖</span><span>Select / inspect<small>Box select and group drag</small></span><kbd>V</kbd></button>
+          {visiblePalette.map((item) => <button disabled={!editable} title={`${item.label} · ${item.name}`} key={item.name} className={`bpw-palette-item ${tool === item.name ? "active" : ""}`} onClick={() => { setTool(item.name); announce(`${item.label} tool active. Click the grid to place it.`, "info"); }}>{iconMap[item.name] ? <img src={iconMap[item.name]} alt="" /> : <span className="bpw-fallback-icon" style={{ background: colors[item.category] }}>{item.label.slice(0, 2).toUpperCase()}</span>}<span>{item.label}<small>{item.name}</small></span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button>)}
+        </div>
+        {activeCatalogueEntry && <div className="bpw-active-tool"><strong>{activeCatalogueEntry.label}</strong><span>{activeCatalogueEntry.width}×{activeCatalogueEntry.height} tiles · {categoryLabels[activeCatalogueEntry.category]}</span><a href={factorioWikiUrl(activeCatalogueEntry)} target="_blank" rel="noreferrer">Wiki reference ↗</a></div>}
+        <details className="bpw-icon-source"><summary>Local Factorio artwork</summary><p>{iconStatus}</p><label>Factorio folder<input value={factorioDataPath} onChange={(event) => setFactorioDataPath(event.target.value)} placeholder="C:\Program Files (x86)\Steam\steamapps\common\Factorio" /></label><button disabled={busy === "icons"} onClick={() => void refreshIcons()}>{busy === "icons" ? "Loading…" : "Load local icons"}</button><small>The Wiki catalogue supplies names and organization. Images are read from your installed game and are not shipped with this app.</small></details>
         <div className="bpw-profile"><label>Analysis profile<select value={snapshot.profileId} onChange={(event) => setHistory((current) => ({ ...current, present: { ...current.present, profileId: event.target.value } }))}>{Object.values(profiles).map((profile) => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</select></label></div>
       </aside>
 
       <section className="content-card bpw-canvas-card">
-        <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected</span><button onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); }}>Center</button></div>
-        <svg className={`bpw-canvas ${tool !== "select" ? "placing" : ""}`} viewBox={viewBox} onClick={place} onWheel={(event) => { event.preventDefault(); setZoom((value) => Math.max(.5, Math.min(3, value * (event.deltaY > 0 ? .9 : 1.1)))); }}>
+        <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected{entityClipboard.length ? ` · ${entityClipboard.length} copied` : ""}</span><button title="Zoom out" onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button title="Zoom in" onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); announce("Canvas centered at 100% zoom.", "info"); }}>Center</button></div>
+        <svg ref={canvasRef} className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { placementDrag.current = null; marqueeDrag.current = null; setMarquee(null); }}>
           <defs><pattern id="bpw-grid-small" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="rgba(118,137,151,.2)" strokeWidth=".035" /></pattern><pattern id="bpw-grid-large" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#bpw-grid-small)" /><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(143,164,177,.24)" strokeWidth=".07" /></pattern></defs>
           <rect x={pan.x - viewWidth} y={pan.y - viewHeight} width={viewWidth * 2} height={viewHeight * 2} fill="url(#bpw-grid-large)" />
-          <line x1={pan.x - viewWidth} x2={pan.x + viewWidth} y1="0" y2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" /><line y1={pan.y - viewHeight} y2={pan.y + viewHeight} x1="0" x2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" />
+          <line x1={pan.x - viewWidth} x2={pan.x + viewWidth} y1="0" y2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" /><line y1={pan.y - viewHeight} y2={pan.y + viewHeight} x1="0" x2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" />
           {entities.map((entity) => {
+            const catalogue = entityCatalogueByName[entity.name];
             const category = categoryFor(entity.name);
             const active = snapshot.selection.includes(entity.entity_number);
-            const size = category === "machine" ? 2.5 : category === "belt" ? .9 : .75;
+            const width = catalogue?.width ?? (category === "machine" ? 2.5 : category === "belt" ? .9 : .8);
+            const height = catalogue?.height ?? width;
             const preview = dragPreview?.ids.includes(entity.entity_number) ? dragPreview : null;
-            return <g className={`bpw-entity ${active ? "selected" : ""}`} key={entity.entity_number} transform={`translate(${entity.position.x + (preview?.dx ?? 0)} ${entity.position.y + (preview?.dy ?? 0)}) rotate(${(entity.direction ?? 0) * 22.5})`} onPointerDown={(event) => beginEntityDrag(event, entity)} onPointerMove={continueEntityDrag} onPointerUp={endEntityDrag} onPointerCancel={() => { drag.current = null; setDragPreview(null); }}>
-              <rect x={-size / 2} y={-size / 2} width={size} height={size} rx={category === "machine" ? .22 : .1} fill={colors[category]} stroke={active ? "#fff1c9" : "rgba(245,246,245,.55)"} strokeWidth={active ? .16 : .07} />
-              <path d="M -.22 -.22 L .28 0 L -.22 .22 Z" fill="rgba(14,19,17,.75)" />
-              {zoom > .8 && <text y={size / 2 + .45} textAnchor="middle" transform={`rotate(${-(entity.direction ?? 0) * 22.5})`} fontSize=".34" fill="#d7ded9">{entity.entity_number}</text>}
+            return <g className={`bpw-entity ${active ? "selected" : ""}`} key={entity.entity_number} transform={`translate(${entity.position.x + (preview?.dx ?? 0)} ${entity.position.y + (preview?.dy ?? 0)}) rotate(${(entity.direction ?? 0) * 22.5})`} onPointerDown={(event) => beginEntityDrag(event, entity)} onPointerMove={continueEntityDrag} onPointerUp={endEntityDrag} onPointerCancel={() => { entityDrag.current = null; setDragPreview(null); }}>
+              <rect x={-width / 2} y={-height / 2} width={width} height={height} rx={category === "machine" ? .22 : .1} fill={iconMap[entity.name] ? "rgba(20,25,21,.75)" : colors[category]} stroke={active ? "#fff1c9" : "rgba(245,246,245,.55)"} strokeWidth={active ? .16 : .07} />
+              {iconMap[entity.name] ? <image href={iconMap[entity.name]} x={-width / 2 + .08} y={-height / 2 + .08} width={Math.max(.2, width - .16)} height={Math.max(.2, height - .16)} preserveAspectRatio="xMidYMid meet" /> : <text textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(.5, width / 3)} fill="#f1eadf">{title(entity.name).split(" ").map((part) => part[0]).join("").slice(0, 3)}</text>}
+              <path d="M -.22 -.22 L .28 0 L -.22 .22 Z" fill="rgba(14,19,17,.82)" stroke="rgba(255,255,255,.35)" strokeWidth=".03" />
+              {zoom > .8 && <text y={height / 2 + .45} textAnchor="middle" transform={`rotate(${-(entity.direction ?? 0) * 22.5})`} fontSize=".34" fill="#d7ded9">{entity.entity_number}</text>}
             </g>;
           })}
+          {marquee && <rect className="bpw-marquee" x={Math.min(marquee.start.x, marquee.current.x)} y={Math.min(marquee.start.y, marquee.current.y)} width={Math.abs(marquee.current.x - marquee.start.x)} height={Math.abs(marquee.current.y - marquee.start.y)} pointerEvents="none" />}
         </svg>
-        <div className="bpw-pan"><button onClick={() => setPan((value) => ({ ...value, y: value.y - 4 }))}>↑</button><button onClick={() => setPan((value) => ({ ...value, x: value.x - 4 }))}>←</button><button onClick={() => setPan((value) => ({ ...value, y: value.y + 4 }))}>↓</button><button onClick={() => setPan((value) => ({ ...value, x: value.x + 4 }))}>→</button></div>
+        <div className="bpw-pan"><span>Pan</span><button onClick={() => setPan((value) => ({ ...value, y: value.y - 4 }))}>↑</button><button onClick={() => setPan((value) => ({ ...value, x: value.x - 4 }))}>←</button><button onClick={() => setPan((value) => ({ ...value, y: value.y + 4 }))}>↓</button><button onClick={() => setPan((value) => ({ ...value, x: value.x + 4 }))}>→</button></div>
       </section>
 
       <aside className="content-card bpw-inspector">
         <div className="card-heading"><div><span className="eyebrow">INSPECTOR & VALIDATION</span><h2>{selected.length === 1 ? title(selected[0]!.name) : selected.length ? `${selected.length} entities` : "Blueprint"}</h2></div></div>
-        {selected.length === 1 ? <EntityInspector entity={selected[0]!} onUpdate={(patch) => edit((current) => updateWorkspaceEntity(current, selected[0]!.entity_number, patch), "Entity properties updated.")} /> : selected.length ? <p className="muted-copy">Group operations affect only the explicit selection.</p> : editable ? <label>Blueprint label<input value={snapshot.document.blueprint?.label ?? ""} onChange={(event) => edit((current) => ({ ...current, document: { ...current.document, blueprint: { ...current.document.blueprint!, label: event.target.value } } }), "Blueprint label updated.")} /></label> : <p className="muted-copy">This {reportState.report?.rootKind.replaceAll("_", " ") ?? "document"} is preserved, analyzed, saved, and exported here. Open an ordinary blueprint to use canvas editing.</p>}
-        {selected.length > 0 && <div className="bpw-selection-actions"><button onClick={() => edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise.")}>Rotate</button><button onClick={() => edit((current) => duplicateWorkspaceEntities(current, snapshot.selection), "Selection duplicated without external wire references.")}>Duplicate</button><button onClick={() => edit((current) => moveWorkspaceEntities(current, snapshot.selection, 1, 0), "Selection moved one tile east.")}>Nudge →</button><button className="danger" onClick={() => edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned.")}>Delete</button></div>}
-        <div className="bpw-validation">
-          <article className={reportState.report?.roundTrip.semanticallyEquivalent ? "pass" : "fail"}><span>Round trip</span><strong>{reportState.report?.roundTrip.semanticallyEquivalent ? "Passed" : "Blocked"}</strong></article>
-          <article className={blocking.length ? "fail" : "pass"}><span>Blocking issues</span><strong>{blocking.length}</strong></article>
-          <article><span>Warnings / info</span><strong>{reportState.report?.diagnostics.filter((entry) => entry.severity !== "error").length ?? 0}</strong></article>
-          <article><span>Recipes</span><strong>{reportState.report?.sections[0]?.recipes.length ?? 0}</strong></article>
-        </div>
+        {selected.length === 1 ? <EntityInspector entity={selected[0]!} onUpdate={(patch) => edit((current) => updateWorkspaceEntity(current, selected[0]!.entity_number, patch), "Entity properties updated.")} /> : selected.length ? <p className="muted-copy">The selection is ready for group drag and the actions below. Shift-click or Shift-box to add or remove entities.</p> : editable ? <label>Blueprint label<input value={snapshot.document.blueprint?.label ?? ""} onChange={(event) => edit((current) => ({ ...current, document: { ...current.document, blueprint: { ...current.document.blueprint!, label: event.target.value } } }), "Blueprint label updated.")} /></label> : <p className="muted-copy">This {reportState.report?.rootKind.replaceAll("_", " ") ?? "document"} is preserved, analyzed, saved, and exported here. Open an ordinary blueprint to use canvas editing.</p>}
+        {selected.length > 0 && <div className="bpw-selection-actions"><button onClick={() => edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise.")}>Rotate <kbd>R</kbd></button><button onClick={() => edit((current) => duplicateWorkspaceEntities(current, snapshot.selection), "Selection duplicated without external wire references.")}>Duplicate</button><button onClick={() => { const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} entities.`); }}>Copy <kbd>Ctrl+C</kbd></button><button onClick={() => edit((current) => moveWorkspaceEntities(current, snapshot.selection, 1, 0), "Selection moved one tile east.")}>Nudge →</button><button className="danger" onClick={() => edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned.")}>Delete <kbd>Del</kbd></button></div>}
+        <div className="bpw-validation"><article className={reportState.report?.roundTrip.semanticallyEquivalent ? "pass" : "fail"}><span>Round trip</span><strong>{reportState.report?.roundTrip.semanticallyEquivalent ? "Passed" : "Blocked"}</strong></article><article className={blocking.length ? "fail" : "pass"}><span>Blocking issues</span><strong>{blocking.length}</strong></article><article><span>Warnings / info</span><strong>{reportState.report?.diagnostics.filter((entry) => entry.severity !== "error").length ?? 0}</strong></article><article><span>Recipes</span><strong>{reportState.report?.sections[0]?.recipes.length ?? 0}</strong></article></div>
         {reportState.error && <div className="inline-error"><strong>Validator unavailable</strong><span>{reportState.error}</span></div>}
         <div className="bpw-diagnostics">{reportState.report?.diagnostics.slice(0, 8).map((entry, index) => <article className={entry.severity} key={`${entry.code}:${index}`}><strong>{entry.code}</strong><p>{entry.message}</p></article>)}{reportState.report && !reportState.report.diagnostics.length && <p>No diagnostics. The blueprint remains bounded by the selected profile’s known prototype data.</p>}</div>
       </aside>
     </div>
 
-    <section className="content-card bpw-library"><div className="card-heading"><div><span className="eyebrow">PROJECTS & BLUEPRINTS</span><h2>Local drafts</h2></div><span>{projects.length}/100</span></div>{projects.length ? <div>{projects.map((record) => <article key={record.id}><button onClick={() => openProject(record)}><strong>{record.name}</strong><small>{new Date(record.updatedAt).toLocaleString()} · {record.document.blueprint?.entities?.length ?? 0} entities</small></button><button className="danger" onClick={() => { deleteBlueprintProject(record.id); setProjects(listBlueprintProjects()); if (project?.id === record.id) setProject(undefined); }}>Delete</button></article>)}</div> : <p className="muted-copy">Save the current document to create its first named project checkpoint.</p>}</section>
+    <section className="content-card bpw-library"><div className="card-heading"><div><span className="eyebrow">PROJECTS & BLUEPRINTS</span><h2>Local drafts</h2></div><span>{projects.length}/100</span></div>{projects.length ? <div>{projects.map((record) => <article key={record.id}><button onClick={() => openProject(record)}><strong>{record.name}</strong><small>{new Date(record.updatedAt).toLocaleString()} · {record.document.blueprint?.entities?.length ?? 0} entities</small></button><button className="danger" onClick={() => { deleteBlueprintProject(record.id); setProjects(listBlueprintProjects()); if (project?.id === record.id) setProject(undefined); announce(`Deleted local draft “${record.name}”.`); }}>Delete</button></article>)}</div> : <p className="muted-copy">Save the current document to create its first named project checkpoint.</p>}</section>
   </div>;
 }
 
@@ -289,10 +430,5 @@ function EntityInspector({ entity, onUpdate }: { entity: BlueprintEntity; onUpda
   const [name, setName] = useState(entity.name);
   const [recipe, setRecipe] = useState(entity.recipe ?? "");
   useEffect(() => { setName(entity.name); setRecipe(entity.recipe ?? ""); }, [entity]);
-  return <div className="bpw-entity-inspector">
-    <label>Prototype<input value={name} onChange={(event) => setName(event.target.value)} onBlur={() => onUpdate({ name })} /></label>
-    <label>Recipe<input value={recipe} placeholder="Not configured" onChange={(event) => setRecipe(event.target.value)} onBlur={() => onUpdate({ recipe })} /></label>
-    <label>Direction<select value={entity.direction ?? 0} onChange={(event) => onUpdate({ direction: Number(event.target.value) })}>{Array.from({ length: 16 }, (_, value) => <option value={value} key={value}>{value} · {value * 22.5}°</option>)}</select></label>
-    <dl><div><dt>Entity number</dt><dd>{entity.entity_number}</dd></div><div><dt>Position</dt><dd>{entity.position.x}, {entity.position.y}</dd></div></dl>
-  </div>;
+  return <div className="bpw-entity-inspector"><label>Prototype<input value={name} onChange={(event) => setName(event.target.value)} onBlur={() => onUpdate({ name })} /></label><label>Recipe<input value={recipe} placeholder="Not configured" onChange={(event) => setRecipe(event.target.value)} onBlur={() => onUpdate({ recipe })} /></label><label>Direction<select value={entity.direction ?? 0} onChange={(event) => onUpdate({ direction: Number(event.target.value) })}>{Array.from({ length: 16 }, (_, value) => <option value={value} key={value}>{value} · {value * 22.5}°</option>)}</select></label><dl><div><dt>Entity number</dt><dd>{entity.entity_number}</dd></div><div><dt>Position</dt><dd>{entity.position.x}, {entity.position.y}</dd></div></dl></div>;
 }

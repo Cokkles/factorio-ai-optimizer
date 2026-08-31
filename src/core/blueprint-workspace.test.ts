@@ -7,9 +7,12 @@ import {
   applyWorkspaceEdit,
   createBlankBlueprint,
   createWorkspaceHistory,
+  copyWorkspaceEntities,
   deleteWorkspaceEntities,
   duplicateWorkspaceEntities,
+  entityNumbersInBounds,
   moveWorkspaceEntities,
+  pasteWorkspaceEntities,
   redoWorkspace,
   rotateWorkspaceEntities,
   selectWorkspaceEntities,
@@ -64,4 +67,16 @@ test("deleting an entity removes known wire references to it", () => {
   const snapshot = createWorkspaceHistory(document, "factorio-2-base").present;
   const deleted = deleteWorkspaceEntities(snapshot, [entities[1]!.entity_number]);
   assert.doesNotMatch(JSON.stringify(deleted.document), new RegExp(`entity_id\\":${entities[1]!.entity_number}`));
+});
+
+test("marquee bounds and the internal entity clipboard support group editing", () => {
+  const document = structuredClone(SAMPLE_CIRCUIT_BLUEPRINT);
+  const snapshot = createWorkspaceHistory(document, "factorio-2-base").present;
+  const ids = entityNumbersInBounds(snapshot, { minX: -2, minY: -2, maxX: 2, maxY: 2 });
+  assert.ok(ids.length > 1);
+  const copied = copyWorkspaceEntities(snapshot, ids);
+  const pasted = pasteWorkspaceEntities(snapshot, copied, 10);
+  assert.equal(pasted.document.blueprint?.entities?.length, (snapshot.document.blueprint?.entities?.length ?? 0) + copied.length);
+  assert.equal(pasted.selection.length, copied.length);
+  assert.ok((pasted.document.blueprint?.entities ?? []).filter((entity) => pasted.selection.includes(entity.entity_number)).every((entity) => entity.position.x >= 8));
 });

@@ -4,11 +4,10 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.8.1 adds a recoverable Live Session and explicit in-game capture
-handoff on top of the unified Blueprint Workspace and optional read-only
-Factorio 2.0 telemetry mod. The Companion correlates the screenshot with exact
-selected-entity identity, recipe, status, position, session, and tick while
-preserving freshness and conflict safeguards.
+Version 0.8.2 hardens Phase 8 with request-specific screenshots, retryable
+delivery state, an exact telemetry snapshot embedded in every capture request,
+application-wide paste-to-import, marquee/group editing, searchable build tools,
+and recognizable entity artwork loaded from the player's own Factorio install.
 
 The mod writes one bounded snapshot through Factorio's documented
 `script-output` API. The application does not continuously record, control
@@ -17,7 +16,7 @@ captures/telemetry to an external language model in this phase.
 
 ## Project status
 
-**Phase 8A and 8B are ready for Windows/Factorio acceptance testing.**
+**Phase 8C is ready for Windows/Factorio acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
 conversational request layer, unified Blueprint Workspace, explicit factory
@@ -31,7 +30,7 @@ users should not need to discover stacked implementation branches.
 ## Current capabilities
 
 - optional Factorio 2.0 companion mod installed by an explicit desktop action;
-- fixed local `script-output` transport with schema/protocol compatibility,
+- bounded local `script-output` transport with schema/protocol compatibility,
   size, freshness, stale-state, and reconnect handling;
 - exact selected-entity prototype, type, position, direction, footprint,
   status, recipe, modules, power, circuit-disabled state, belt shape, and
@@ -91,7 +90,7 @@ users should not need to discover stacked implementation branches.
 - direct user constraints always overriding saved defaults;
 - deterministic plan explanations and calculation IDs;
 - the complete Phase 2 recipe, module, beacon, fuel, power, and belt engine;
-- 98 automated live-session, workspace, telemetry, vision, generator, profile-import, blueprint, calculation,
+- 102 automated live-session, workspace, catalogue, telemetry, vision, generator, profile-import, blueprint, calculation,
   input-boundary, conversation, and data
   tests.
 
@@ -169,7 +168,7 @@ The complete checklist and exact expected results are in
 6. Feed one generated string back through **Blueprint Analyzer** and confirm
    the bill, recipes, and semantic round trip.
 7. Retest invalid and oversized input while the last valid result remains.
-8. Run `npm test`; the full version `0.8.1` suite must pass (98 tests).
+8. Run `npm test`; the full version `0.8.2` suite must pass (102 tests).
 
 ## Deterministic Phase 2 engine retained
 

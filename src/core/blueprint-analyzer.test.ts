@@ -39,6 +39,51 @@ test("profile-backed production estimates remain explicitly unmodified", () => {
   assert.equal(estimate.basis, "profile-backed-unmodified");
 });
 
+test("production insight reports internal recipe shortfalls and conservative belt context", () => {
+  const document: BlueprintDocument = { blueprint: { item: "blueprint", entities: [
+    { entity_number: 1, name: "assembling-machine-2", position: { x: 0, y: 0 }, recipe: "copper-cable" },
+    { entity_number: 2, name: "assembling-machine-2", position: { x: 4, y: 0 }, recipe: "electronic-circuit" },
+    { entity_number: 3, name: "transport-belt", position: { x: 2, y: 0 } }
+  ] } };
+  const report = analyzeBlueprint(JSON.stringify(document), "factorio-2-base");
+  const summary = report.sections[0]!.productionSummary;
+  const cable = summary.flows.find((entry) => entry.itemId === "copper-cable")!;
+  assert.equal(summary.configuredMachineCount, 2);
+  assert.equal(summary.belt?.id, "transport-belt");
+  assert.equal(summary.belt?.source, "most-used-in-blueprint");
+  assert.equal(cable.producedPerMinute, 180);
+  assert.equal(cable.consumedPerMinute, 270);
+  assert.equal(cable.status, "shortfall");
+  assert.equal(cable.fullBelts, 0.3);
+  assert.deepEqual(cable.producerEntityNumbers, [1]);
+  assert.deepEqual(cable.consumerEntityNumbers, [2]);
+  assert.ok(report.diagnostics.some((entry) => entry.code === "modeled-capacity-shortfall" && entry.entityNumbers?.includes(2)));
+});
+
+test("production insight distinguishes balanced flow, external inputs, and external outputs", () => {
+  const document: BlueprintDocument = { blueprint: { item: "blueprint", entities: [
+    { entity_number: 1, name: "assembling-machine-2", position: { x: 0, y: 0 }, recipe: "copper-cable" },
+    { entity_number: 2, name: "assembling-machine-2", position: { x: 4, y: 0 }, recipe: "copper-cable" },
+    { entity_number: 3, name: "assembling-machine-2", position: { x: 8, y: 0 }, recipe: "copper-cable" },
+    { entity_number: 4, name: "assembling-machine-2", position: { x: 12, y: 0 }, recipe: "electronic-circuit" },
+    { entity_number: 5, name: "assembling-machine-2", position: { x: 16, y: 0 }, recipe: "electronic-circuit" }
+  ] } };
+  const flows = analyzeBlueprint(JSON.stringify(document), "factorio-2-base").sections[0]!.productionSummary.flows;
+  assert.equal(flows.find((entry) => entry.itemId === "copper-cable")?.status, "balanced");
+  assert.equal(flows.find((entry) => entry.itemId === "iron-plate")?.status, "external-input");
+  assert.equal(flows.find((entry) => entry.itemId === "electronic-circuit")?.status, "external-output");
+});
+
+test("machines without configured recipes are explicit rather than silently modeled", () => {
+  const document: BlueprintDocument = { blueprint: { item: "blueprint", entities: [
+    { entity_number: 1, name: "assembling-machine-2", position: { x: 0, y: 0 } },
+    { entity_number: 2, name: "steel-furnace", position: { x: 4, y: 0 } }
+  ] } };
+  const report = analyzeBlueprint(JSON.stringify(document), "factorio-2-base");
+  assert.equal(report.sections[0]!.productionSummary.unconfiguredCraftingMachineCount, 1);
+  assert.ok(report.diagnostics.some((entry) => entry.code === "unconfigured-production-machines" && entry.entityNumbers?.[0] === 1));
+});
+
 test("nested books count blueprints, books, and planners without flattening away paths", () => {
   const report = analyzeBlueprint(encodeBlueprint(SAMPLE_BLUEPRINT_BOOK), "factorio-2-base");
   assert.equal(report.rootKind, "blueprint_book");

@@ -10,6 +10,8 @@ import type {
   BlueprintGraphEdge,
   BlueprintPayload,
   BlueprintProductionEstimate,
+  BlueprintProductionFlow,
+  BlueprintProductionSummary,
   BlueprintRecipeSummary,
   BlueprintSectionReport,
   JsonObject,
@@ -220,6 +222,77 @@ function productionEstimates(entities: BlueprintEntity[], profile: GameProfile):
   return [...grouped.values()].sort((a, b) => a.recipeId.localeCompare(b.recipeId) || a.machineId.localeCompare(b.machineId));
 }
 
+function productionSummary(entities: BlueprintEntity[], profile: GameProfile, estimates: BlueprintProductionEstimate[]): BlueprintProductionSummary {
+  const beltCounts = new Map<string, number>();
+  for (const entity of entities) if (profile.belts[entity.name]) beltCounts.set(entity.name, (beltCounts.get(entity.name) ?? 0) + 1);
+  const presentBeltId = [...beltCounts].sort((a, b) => b[1] - a[1] || profile.belts[a[0]]!.itemsPerSecond - profile.belts[b[0]]!.itemsPerSecond || a[0].localeCompare(b[0]))[0]?.[0];
+  const defaultBeltId = profile.belts["transport-belt"] ? "transport-belt" : Object.keys(profile.belts)[0];
+  const beltId = presentBeltId ?? defaultBeltId;
+  const belt = beltId ? {
+    id: beltId,
+    name: profile.belts[beltId]!.name,
+    capacityPerMinute: profile.belts[beltId]!.itemsPerSecond * 60,
+    source: presentBeltId ? "most-used-in-blueprint" as const : "profile-default" as const
+  } : null;
+  const flowMap = new Map<string, Omit<BlueprintProductionFlow, "displayName" | "netPerMinute" | "transportPerMinute" | "fullBelts" | "status">>();
+  const flow = (itemId: string) => {
+    const current = flowMap.get(itemId);
+    if (current) return current;
+    const created = { itemId, producedPerMinute: 0, consumedPerMinute: 0, producerEntityNumbers: [], consumerEntityNumbers: [] };
+    flowMap.set(itemId, created);
+    return created;
+  };
+  for (const entity of entities) {
+    if (typeof entity.recipe !== "string") continue;
+    const machine = profile.machines[entity.name];
+    const recipe = profile.recipes[entity.recipe];
+    if (!machine || !recipe || !machine.categories.includes(recipe.category)) continue;
+    const craftsPerMinute = machine.craftingSpeed * 60 / recipe.timeSeconds;
+    const output = flow(recipe.itemId);
+    output.producedPerMinute += craftsPerMinute * recipe.outputAmount;
+    output.producerEntityNumbers.push(entity.entity_number);
+    for (const [itemId, amount] of Object.entries(recipe.inputs)) {
+      const input = flow(itemId);
+      input.consumedPerMinute += craftsPerMinute * amount;
+      input.consumerEntityNumbers.push(entity.entity_number);
+    }
+  }
+  const flows: BlueprintProductionFlow[] = [...flowMap.values()].map((entry) => {
+    const netPerMinute = entry.producedPerMinute - entry.consumedPerMinute;
+    const transportPerMinute = Math.max(entry.producedPerMinute, entry.consumedPerMinute);
+    const tolerance = Math.max(0.001, transportPerMinute * 0.02);
+    const status: BlueprintProductionFlow["status"] = entry.producedPerMinute === 0 ? "external-input"
+      : entry.consumedPerMinute === 0 ? "external-output"
+      : Math.abs(netPerMinute) <= tolerance ? "balanced"
+      : netPerMinute < 0 ? "shortfall" : "surplus";
+    const isFluid = profile.itemKinds[entry.itemId] === "fluid";
+    return {
+      ...entry,
+      displayName: profile.itemNames[entry.itemId] ?? title(entry.itemId),
+      netPerMinute,
+      transportPerMinute,
+      fullBelts: isFluid || !belt ? null : transportPerMinute / belt.capacityPerMinute,
+      status
+    };
+  }).sort((a, b) => {
+    const order: Record<BlueprintProductionFlow["status"], number> = { shortfall: 0, balanced: 1, surplus: 2, "external-output": 3, "external-input": 4 };
+    return order[a.status] - order[b.status] || b.transportPerMinute - a.transportPerMinute || a.itemId.localeCompare(b.itemId);
+  });
+  const unconfiguredCraftingMachineCount = entities.filter((entity) => {
+    const machine = profile.machines[entity.name];
+    return Boolean(machine && !entity.recipe && machine.categories.some((category) => category === "crafting" || category === "chemistry"));
+  }).length;
+  return {
+    basis: "profile-backed-unmodified",
+    configuredMachineCount: estimates.reduce((sum, estimate) => sum + estimate.machineCount, 0),
+    unconfiguredCraftingMachineCount,
+    totalOutputPerMinute: flows.reduce((sum, entry) => sum + entry.producedPerMinute, 0),
+    totalInputPerMinute: flows.reduce((sum, entry) => sum + entry.consumedPerMinute, 0),
+    belt,
+    flows
+  };
+}
+
 function analyzeSection(path: string, payload: BlueprintPayload, profile: GameProfile): BlueprintSectionReport {
   const diagnostics: BlueprintDiagnostic[] = [];
   const rawEntities = Array.isArray(payload.entities) ? payload.entities : [];
@@ -274,6 +347,28 @@ function analyzeSection(path: string, payload: BlueprintPayload, profile: GamePr
     if (!pickupMatch || !dropMatch) diagnostics.push({ code: "open-inserter-endpoint", severity: "info", message: `Inserter ${inserter.entity_number} has ${!pickupMatch && !dropMatch ? "open pickup and drop endpoints" : !pickupMatch ? "an open pickup endpoint" : "an open drop endpoint"}; this may be intentional at a blueprint boundary.`, blueprintPath: path, entityNumbers: [inserter.entity_number] });
   }
 
+  const estimates = productionEstimates(entities, profile);
+  const throughput = productionSummary(entities, profile, estimates);
+  for (const item of throughput.flows.filter((entry) => entry.status === "shortfall")) {
+    diagnostics.push({
+      code: "modeled-capacity-shortfall",
+      severity: "warning",
+      message: `${item.displayName} has ${item.producedPerMinute.toLocaleString(undefined, { maximumFractionDigits: 2 })}/min modeled internal capacity for ${item.consumedPerMinute.toLocaleString(undefined, { maximumFractionDigits: 2 })}/min of configured demand. External supply, modules, or beacons may make this intentional.`,
+      blueprintPath: path,
+      entityNumbers: [...new Set([...item.producerEntityNumbers, ...item.consumerEntityNumbers])]
+    });
+  }
+  if (throughput.unconfiguredCraftingMachineCount) diagnostics.push({
+    code: "unconfigured-production-machines",
+    severity: "info",
+    message: `${throughput.unconfiguredCraftingMachineCount} crafting or chemistry machine(s) have no recipe, so they are excluded from throughput estimates.`,
+    blueprintPath: path,
+    entityNumbers: entities.filter((entity) => {
+      const machine = profile.machines[entity.name];
+      return Boolean(machine && !entity.recipe && machine.categories.some((category) => category === "crafting" || category === "chemistry"));
+    }).map((entity) => entity.entity_number)
+  });
+
   const materials = new Map<string, BillOfMaterialsEntry>();
   for (const entity of entities) {
     const itemId = entityItemOverrides[entity.name] ?? entity.name;
@@ -302,7 +397,7 @@ function analyzeSection(path: string, payload: BlueprintPayload, profile: GamePr
     path, label: typeof payload.label === "string" && payload.label.trim() ? payload.label : `Blueprint ${path.split("/").at(-2) ?? "root"}`,
     entityCount: entities.length, tileCount: tiles.length, scheduleCount: Array.isArray(payload.schedules) ? payload.schedules.length : 0,
     bounds, graph: { nodes, edges: [...edges.values()] }, billOfMaterials: [...materials.values()].sort((a, b) => b.count - a.count || a.itemId.localeCompare(b.itemId)),
-    recipes, productionEstimates: productionEstimates(entities, profile), categoryCounts, diagnostics
+    recipes, productionEstimates: estimates, productionSummary: throughput, categoryCounts, diagnostics
   };
 }
 

@@ -948,3 +948,30 @@ kbd { font-size: .65rem; }
 .library-project-open { width: 100%; display: grid; gap: 4px; color: #e0e5e1; text-align: left; }.library-project-open span { color: #7f8b83; font-size: .64rem; }
 .library-project-tags { min-height: 28px; display: flex; flex-wrap: wrap; gap: 4px; margin: 9px 0; }.library-project-tags span { padding: 4px 6px; color: #9cb5a4; border: 1px solid #3c5042; border-radius: 999px; font-size: .58rem; }
 .library-project-actions { display: grid; grid-template-columns: 1fr auto; gap: 6px; }.library-project-actions button { min-height: 32px; color: #b8c1bb; border: 1px solid #424c45; border-radius: 4px; background: #1d231e; font-size: .62rem; font-weight: 900; text-transform: uppercase; }
+
+/* Phase 8I: compact, deterministic production insight inside Blueprint Studio. */
+.bpw-insights { margin-top: 12px; padding-top: 8px; border-top: 1px solid #3a413c; }
+.bpw-insights > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; cursor: pointer; color: #9ca79f; font-size: .62rem; font-weight: 900; text-transform: uppercase; }
+.bpw-insights > summary strong { padding: 4px 6px; color: #9ca79f; border: 1px solid #4a544d; border-radius: 4px; font-size: .58rem; }
+.bpw-insights > summary strong.pass { color: #83d398; border-color: #386344; }
+.bpw-insights > summary strong.warning { color: #efb169; border-color: #805c31; }
+.bpw-local-analysis, .bpw-belt-basis { margin: 6px 0 9px; color: #89948d; font-size: .62rem; line-height: 1.4; }
+.bpw-local-analysis::before { content: "●"; margin-right: 5px; color: #70c786; }
+.bpw-insight-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bpw-insight-metrics article { padding: 8px; border: 1px solid #3d4841; border-radius: 5px; background: #151a16; }
+.bpw-insight-metrics span, .bpw-insight-metrics strong, .bpw-insight-metrics small { display: block; }
+.bpw-insight-metrics span { color: #78837c; font-size: .49rem; font-weight: 900; text-transform: uppercase; }
+.bpw-insight-metrics strong { margin-top: 4px; color: #e2e6e3; font-size: .78rem; }
+.bpw-insight-metrics small { color: #737e77; font-size: .54rem; }
+.bpw-belt-basis { padding: 7px 8px; border-left: 2px solid #67829c; background: rgba(56,75,91,.18); }
+.bpw-flow-list { display: grid; gap: 4px; }
+.bpw-flow-list > button { width: 100%; min-height: 42px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 8px; color: #c7cec9; border: 1px solid #37413a; border-radius: 4px; background: #151a16; text-align: left; }
+.bpw-flow-list > button:hover:not(:disabled) { border-color: #6e5946; background: #1d211c; }
+.bpw-flow-list > button:disabled { opacity: .9; }
+.bpw-flow-list > button span:first-child { min-width: 0; }
+.bpw-flow-list strong, .bpw-flow-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bpw-flow-list strong { font-size: .62rem; }.bpw-flow-list small { margin-top: 3px; color: #78847c; font-size: .54rem; }
+.bpw-flow-status { flex: 0 0 auto; max-width: 48%; color: #9aa49d; font-size: .52rem; font-weight: 900; text-align: right; text-transform: uppercase; }
+.bpw-flow-status.shortfall { color: #eea45d; }.bpw-flow-status.balanced { color: #7ed493; }.bpw-flow-status.surplus { color: #8eb5d2; }
+.bpw-flow-more, .bpw-insight-boundary { display: block; margin-top: 8px; color: #758078; font-size: .56rem; line-height: 1.4; }
+.bpw-insight-boundary { padding-top: 7px; border-top: 1px dashed #354039; }

@@ -73,6 +73,7 @@ const gridLine = (from: Point, to: Point): Point[] => {
   }));
 };
 const title = (value: string) => value.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const formatRate = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 2 : 1 });
 const inputElement = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 
 async function copyText(value: string): Promise<void> {
@@ -174,6 +175,8 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     catch (reason) { return { report: null, error: reason instanceof Error ? reason.message : String(reason) }; }
   }, [snapshot]);
   const blocking = reportState.report?.diagnostics.filter((entry) => entry.severity === "error") ?? [];
+  const production = reportState.report?.sections[0]?.productionSummary;
+  const productionShortfalls = production?.flows.filter((entry) => entry.status === "shortfall") ?? [];
   const exportReady = Boolean(reportState.report?.roundTrip.semanticallyEquivalent && !blocking.length);
   const dirty = project ? encodeBlueprint(project.document) !== encodeBlueprint(snapshot.document) || JSON.stringify(project.referenceLayer) !== JSON.stringify(referenceLayer) : history.past.length > 0 || entities.length > 0 || Boolean(referenceLayer);
   const viewWidth = 48 / zoom;
@@ -668,6 +671,23 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
         <div className="card-heading"><div><span className="eyebrow">INSPECTOR & VALIDATION</span><h2>{selected.length === 1 ? title(selected[0]!.name) : selected.length ? `${selected.length} entities` : "Blueprint"}</h2></div></div>
         {selected.length === 1 ? <EntityInspector entity={selected[0]!} onUpdate={(patch) => edit((current) => updateWorkspaceEntity(current, selected[0]!.entity_number, patch), "Entity properties updated.")} /> : selected.length ? <p className="muted-copy">The selection is ready for group drag and the actions below. Shift-click or Shift-box to add or remove entities.</p> : editable ? <label>Blueprint label<input value={snapshot.document.blueprint?.label ?? ""} onChange={(event) => edit((current) => ({ ...current, document: { ...current.document, blueprint: { ...current.document.blueprint!, label: event.target.value } } }), "Blueprint label updated.")} /></label> : <p className="muted-copy">This {reportState.report?.rootKind.replaceAll("_", " ") ?? "document"} is preserved, analyzed, saved, and exported here. Open an ordinary blueprint to use canvas editing.</p>}
         {selected.length > 0 && <div className="bpw-selection-actions"><button onClick={() => edit((current) => rotateWorkspaceEntities(current, snapshot.selection), "Selection rotated clockwise.")}>Rotate <kbd>R</kbd></button><button onClick={() => edit((current) => flipWorkspaceEntities(current, snapshot.selection, "horizontal"), "Selection flipped horizontally.")}>Flip H <kbd>F</kbd></button><button onClick={() => edit((current) => flipWorkspaceEntities(current, snapshot.selection, "vertical"), "Selection flipped vertically.")}>Flip V <kbd>G</kbd></button><button onClick={() => edit((current) => duplicateWorkspaceEntities(current, snapshot.selection), "Selection duplicated without external wire references.")}>Duplicate</button><button onClick={() => { const copied = copyWorkspaceEntities(snapshot, snapshot.selection); setEntityClipboard(copied); announce(`Copied ${copied.length} entities.`); }}>Copy <kbd>Ctrl+C</kbd></button><button onClick={() => edit((current) => moveWorkspaceEntities(current, snapshot.selection, 1, 0), "Selection moved one tile east.")}>Nudge →</button><button className="danger" onClick={() => edit((current) => deleteWorkspaceEntities(current, snapshot.selection), "Selection deleted; known references were cleaned.")}>Delete <kbd>Del</kbd></button></div>}
+        {production && <details className="bpw-insights">
+          <summary><span>Production insight</span><strong className={productionShortfalls.length ? "warning" : production.configuredMachineCount ? "pass" : "idle"}>{productionShortfalls.length ? `${productionShortfalls.length} shortfall${productionShortfalls.length === 1 ? "" : "s"}` : production.configuredMachineCount ? "Balanced view" : "No recipes"}</strong></summary>
+          <p className="bpw-local-analysis">Calculated locally from configured recipes. No AI request is made.</p>
+          {production.configuredMachineCount ? <>
+            <div className="bpw-insight-metrics"><article><span>Configured</span><strong>{production.configuredMachineCount}</strong><small>machines</small></article><article><span>Modeled output</span><strong>{formatRate(production.totalOutputPerMinute)}</strong><small>items/min</small></article></div>
+            {production.belt && <p className="bpw-belt-basis"><strong>{production.belt.name}</strong> carries {formatRate(production.belt.capacityPerMinute)}/min. {production.belt.source === "most-used-in-blueprint" ? "It is the most-used modeled belt in this blueprint." : "It is a comparison default because no modeled belt is present."}</p>}
+            <div className="bpw-flow-list">{production.flows.slice(0, 8).map((flow) => {
+              const related = [...new Set([...flow.producerEntityNumbers, ...flow.consumerEntityNumbers])];
+              return <button key={flow.itemId} disabled={!related.length} onClick={() => { setHistory((current) => selectWorkspaceEntities(current, related)); announce(`${flow.displayName} flow entities selected.`, "info"); }} title={related.length ? "Select the machines included in this calculation" : undefined}>
+                <span><strong>{flow.displayName}</strong><small>{formatRate(flow.producedPerMinute)} made / {formatRate(flow.consumedPerMinute)} needed</small></span>
+                <span className={`bpw-flow-status ${flow.status}`}>{title(flow.status)}{flow.fullBelts === null ? "" : ` · ${formatRate(flow.fullBelts)} belts`}</span>
+              </button>;
+            })}</div>
+            {production.flows.length > 8 && <small className="bpw-flow-more">{production.flows.length - 8} lower-volume flows remain available in the full analyzer.</small>}
+          </> : <p className="muted-copy">Assign recipes to supported crafting or chemistry machines to calculate supply, demand, and belt context.</p>}
+          <small className="bpw-insight-boundary">Capacity only: actual belt routing, inserter throughput, modules, beacons, mining patches, and fluid networks are not simulated.</small>
+        </details>}
         <details className="bpw-validation-details" open={validationExpanded} onToggle={(event) => setValidationExpanded(event.currentTarget.open)}><summary><span>Validation</span><strong className={exportReady ? "pass" : "fail"}>{exportReady ? "Passed" : `${blocking.length} blocking`}</strong></summary>
           <div className="bpw-validation"><article className={reportState.report?.roundTrip.semanticallyEquivalent ? "pass" : "fail"}><span>Round trip</span><strong>{reportState.report?.roundTrip.semanticallyEquivalent ? "Passed" : "Blocked"}</strong></article><article className={blocking.length ? "fail" : "pass"}><span>Blocking issues</span><strong>{blocking.length}</strong></article><article><span>Warnings / info</span><strong>{reportState.report?.diagnostics.filter((entry) => entry.severity !== "error").length ?? 0}</strong></article><article><span>Recipes</span><strong>{reportState.report?.sections[0]?.recipes.length ?? 0}</strong></article></div>
           {reportState.error && <div className="inline-error"><strong>Validator unavailable</strong><span>{reportState.error}</span></div>}

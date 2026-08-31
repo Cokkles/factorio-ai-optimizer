@@ -107,6 +107,36 @@ export interface BlueprintProductionEstimate {
   basis: "profile-backed-unmodified";
 }
 
+export type BlueprintFlowStatus = "balanced" | "shortfall" | "surplus" | "external-input" | "external-output";
+
+export interface BlueprintProductionFlow {
+  itemId: string;
+  displayName: string;
+  producedPerMinute: number;
+  consumedPerMinute: number;
+  netPerMinute: number;
+  transportPerMinute: number;
+  fullBelts: number | null;
+  status: BlueprintFlowStatus;
+  producerEntityNumbers: number[];
+  consumerEntityNumbers: number[];
+}
+
+export interface BlueprintProductionSummary {
+  basis: "profile-backed-unmodified";
+  configuredMachineCount: number;
+  unconfiguredCraftingMachineCount: number;
+  totalOutputPerMinute: number;
+  totalInputPerMinute: number;
+  belt: {
+    id: string;
+    name: string;
+    capacityPerMinute: number;
+    source: "most-used-in-blueprint" | "profile-default";
+  } | null;
+  flows: BlueprintProductionFlow[];
+}
+
 export type BlueprintDiagnosticSeverity = "error" | "warning" | "info";
 
 export interface BlueprintDiagnostic {
@@ -134,6 +164,7 @@ export interface BlueprintSectionReport {
   billOfMaterials: BillOfMaterialsEntry[];
   recipes: BlueprintRecipeSummary[];
   productionEstimates: BlueprintProductionEstimate[];
+  productionSummary: BlueprintProductionSummary;
   categoryCounts: Record<BlueprintEntityCategory, number>;
   diagnostics: BlueprintDiagnostic[];
 }

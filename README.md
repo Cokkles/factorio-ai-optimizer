@@ -4,10 +4,11 @@ A local-first desktop companion for Factorio production planning, ratio
 analysis, explainable natural-language requests, and future live factory
 optimization.
 
-Version 0.8.2 hardens Phase 8 with request-specific screenshots, retryable
-delivery state, an exact telemetry snapshot embedded in every capture request,
-application-wide paste-to-import, marquee/group editing, searchable build tools,
-and recognizable entity artwork loaded from the player's own Factorio install.
+Version 0.8.13 adds deterministic blueprint production insight: configured
+recipe supply and demand, external-flow classification, evidence-linked
+capacity shortfalls, and conservative belt-demand context. It also includes the
+recoverable editor, terrain-reference layer, and installed-game world artwork
+delivered throughout Phase 8.
 
 The mod writes one bounded snapshot through Factorio's documented
 `script-output` API. The application does not continuously record, control
@@ -16,7 +17,7 @@ captures/telemetry to an external language model in this phase.
 
 ## Project status
 
-**Phase 8C is ready for Windows/Factorio acceptance testing.**
+**Phase 8I is ready for Windows/Factorio acceptance testing.**
 
 The repository contains a runnable local planner, deterministic engine,
 conversational request layer, unified Blueprint Workspace, explicit factory
@@ -51,6 +52,8 @@ users should not need to discover stacked implementation branches.
   green-circuit blueprint generation;
 - recipe, machine, module, fuel, input-flow, power, belt-capacity, and
   machine-count gates before placement;
+- local blueprint recipe-flow balance with explicit external inputs and outputs,
+  modeled shortfall evidence, and full-belt capacity comparisons;
 - Phase 4 structural analysis and semantic round-trip validation applied to
   every generated exchange string;
 - generated bill of materials, build order, installed capacity, utilization,

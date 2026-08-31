@@ -932,7 +932,7 @@ dependencies = [
 
 [[package]]
 name = "factorio-ai-optimizer"
-version = "0.8.12"
+version = "0.8.13"
 dependencies = [
  "base64 0.22.1",
  "png 0.17.16",

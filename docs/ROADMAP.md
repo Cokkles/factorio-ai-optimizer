@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.12
+## Current acceptance target - Version 0.8.13
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -40,7 +40,9 @@ does not imply the entire future subsystem is finished.
 - ✅ Application-wide paste-to-import with clipboard-wrapper normalization
 - ✅ Searchable visual entity catalogue backed by the player's local Factorio artwork
 - ✅ Marquee selection, group drag, internal copy/paste, shortcuts, and visible action feedback
-- ✅ 114 automated tests
+- ✅ Blueprint-local production flow, capacity balance, and belt-demand context
+- ✅ Explicit external-input/output classification and evidence-linked shortfalls
+- ✅ 120 automated tests
 
 ## Phase status
 
@@ -64,6 +66,7 @@ does not imply the entire future subsystem is finished.
 | 8F | Navigation and editor shell consolidation | Automated acceptance candidate |
 | 8G | Unified production planning | Automated acceptance candidate |
 | 8H | Blueprint integration and terrain references | Automated acceptance candidate |
+| 8I | Deterministic blueprint production insight | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -222,6 +225,21 @@ frames from the player's installed game, with source-relative direction and
 layer metadata. Unsupported or missing artwork falls back to readable schematic
 geometry; an inventory icon is never painted onto a world tile. The app ships
 only sprite metadata and reads all Wube artwork locally at runtime.
+
+## Phase 8I delivered scope
+
+Version `0.8.13` extends the existing blueprint analyzer and embeds one compact
+Production insight disclosure in Blueprint Studio. It calculates configured
+recipe output and demand locally, distinguishes balanced, shortfall, surplus,
+external-input, and external-output flows, and provides full-belt comparisons
+using the most-used supported belt in the blueprint or a clearly labelled
+profile default. Selecting a flow selects the machines that contributed to the
+calculation.
+
+The calculation remains deliberately conservative. It does not claim to trace
+actual belt lanes, inserter throughput, fluid networks, mining patches, modules,
+or beacon effects. No AI request is made by opening or editing a blueprint;
+future generative or explanatory model use remains an explicit player action.
 
 ## Phase 8B delivered scope
 

@@ -81,7 +81,7 @@ test("named blueprint records migrate safely and retain bounded prior revisions"
     profileId: "factorio-2-base",
     document: createBlankBlueprint()
   });
-  assert.equal(legacy?.schemaVersion, 2);
+  assert.equal(legacy?.schemaVersion, 3);
   assert.deepEqual(legacy?.tags, []);
   assert.equal(legacy?.source, "created");
 });

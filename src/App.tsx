@@ -17,6 +17,7 @@ import { loadPlayerPreferences, savePlayerPreferences } from "./storage/preferen
 import { parseCaptureRequest } from "./core/live-session.ts";
 import { acknowledgeNativeCapture, nativeTelemetryAvailable, readNativeCaptureBundle, readNativeCaptureRequest } from "./integrations/telemetry.ts";
 import { looksLikeBlueprintInput } from "./core/blueprint-codec.ts";
+import type { BlueprintProjectRecord } from "./core/blueprint-workspace.ts";
 
 const handledCaptureKey = "factorio-ai-companion.capture.last-accepted.v1";
 const interfaceScaleKey = "factorio-ai-optimizer.interface-scale.v1";
@@ -60,6 +61,7 @@ export default function App() {
   const [liveCapture, setLiveCapture] = useState<LiveCaptureEnvelope | null>(null);
   const [captureDelivery, setCaptureDelivery] = useState<CaptureDeliveryState>({ state: "idle", requestId: null, detail: "Waiting for an explicit in-game capture request.", attempts: 0 });
   const [pendingBlueprintImport, setPendingBlueprintImport] = useState<{ id: string; text: string } | null>(null);
+  const [pendingBlueprintProject, setPendingBlueprintProject] = useState<BlueprintProjectRecord | null>(null);
   const [workspaceDirty, setWorkspaceDirty] = useState(false);
   const lastCaptureRequest = useRef(localStorage.getItem(handledCaptureKey) ?? "");
   const pendingCaptureRequest = useRef("");
@@ -164,7 +166,7 @@ export default function App() {
     <Sidebar active={view} onChange={changeView} />
     <div className="content-column">
       <ContextBar profileId={request.profileId} density={density} uiScale={uiScale} onDensityChange={handleDensity} onScaleChange={handleScale} />
-      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} mode={plannerMode} onModeChange={handlePlannerMode} onRequestChange={changeRequest} onSave={handleSave} onOpenWorkspace={() => changeView("workspace")} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} pendingImport={pendingBlueprintImport} onPendingImportHandled={(id) => setPendingBlueprintImport((current) => current?.id === id ? null : current)} onDirtyChange={setWorkspaceDirty} />}{view === "live" && <LiveCompanion capture={liveCapture} delivery={captureDelivery} onCaptureAccepted={(capture) => void acceptCapture(capture)} onCaptureFailed={failCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "saved" && <SavedPlans plans={savedPlans} onLoad={(saved) => { changeRequest(saved.request); setView("planner"); }} onDelete={handleDelete} />}{view === "knowledge" && <Knowledge />}</main>
+      <main className="workspace">{visibleError && <div className="error-banner" role="alert">{visibleError}</div>}{view === "planner" && <Planner request={request} plan={planResult} mode={plannerMode} onModeChange={handlePlannerMode} onRequestChange={changeRequest} onSave={handleSave} onOpenWorkspace={() => changeView("workspace")} />}{view === "workspace" && <BlueprintWorkspace initialProfileId={request.profileId} pendingImport={pendingBlueprintImport} onPendingImportHandled={(id) => setPendingBlueprintImport((current) => current?.id === id ? null : current)} pendingProject={pendingBlueprintProject} onPendingProjectHandled={(id) => setPendingBlueprintProject((current) => current?.id === id ? null : current)} latestCaptureImage={liveCapture ? `data:image/png;base64,${liveCapture.bundle.screenshotBase64}` : null} onDirtyChange={setWorkspaceDirty} />}{view === "live" && <LiveCompanion capture={liveCapture} delivery={captureDelivery} onCaptureAccepted={(capture) => void acceptCapture(capture)} onCaptureFailed={failCapture} onOpenWorkspace={() => setView("workspace")} onOpenVision={() => setView("vision")} />}{view === "vision" && <FactoryVision />}{view === "telemetry" && <TelemetryLink />}{view === "saved" && <SavedPlans plans={savedPlans} onLoadPlan={(saved) => { changeRequest(saved.request); setView("planner"); }} onDeletePlan={handleDelete} onLoadBlueprint={(saved) => { setPendingBlueprintProject(saved); setView("workspace"); }} />}{view === "knowledge" && <Knowledge />}</main>
     </div>
     {hasRightRail && <CompanionPanel plan={planResult} preferences={preferences} onRequestChange={changeRequest} onPreferencesChange={handlePreferences} />}
   </div>;

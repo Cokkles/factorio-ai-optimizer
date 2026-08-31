@@ -2,6 +2,8 @@ import type { BlueprintCamera } from "./blueprint-render-model.ts";
 import {
   BLUEPRINT_WORKSPACE_SCHEMA_VERSION,
   createWorkspaceHistory,
+  normalizeBlueprintReferenceLayer,
+  type BlueprintReferenceLayer,
   type BlueprintWorkspaceHistory,
   type BlueprintWorkspaceSnapshot
 } from "./blueprint-workspace.ts";
@@ -13,6 +15,7 @@ export interface BlueprintRecoveryWorkspaceState {
   camera: BlueprintCamera;
   canvasEngine: "advanced" | "compatibility";
   tool: string;
+  referenceLayer?: BlueprintReferenceLayer;
 }
 
 export interface BlueprintRecoveryPayload {
@@ -81,6 +84,7 @@ export function parseBlueprintRecoveryRecord(raw: string): BlueprintRecoveryReco
     if (!history.past.every(validSnapshot) || !history.future.every(validSnapshot)) return null;
     if (!workspace || !Number.isFinite(workspace.camera?.x) || !Number.isFinite(workspace.camera?.y) || !Number.isFinite(workspace.camera?.zoom)) return null;
     if (workspace.canvasEngine !== "advanced" && workspace.canvasEngine !== "compatibility") return null;
+    if (workspace.referenceLayer && !normalizeBlueprintReferenceLayer(workspace.referenceLayer)) return null;
     return record as BlueprintRecoveryRecord;
   } catch { return null; }
 }

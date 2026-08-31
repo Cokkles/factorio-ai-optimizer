@@ -28,6 +28,7 @@ import {
   undoWorkspace,
   updateWorkspaceEntity,
   type BlueprintProjectRecord,
+  type BlueprintReferenceLayer,
   type BlueprintProjectSource,
   type BlueprintWorkspaceHistory
 } from "../core/blueprint-workspace.ts";
@@ -86,7 +87,30 @@ function categoryFor(name: string): BlueprintEntityCategory {
 interface PendingImport { id: string; text: string }
 interface Point { x: number; y: number }
 
-export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled, onDirtyChange }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void; onDirtyChange?: (dirty: boolean) => void }) {
+async function prepareReferenceImage(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose a PNG, JPEG, or WebP image.");
+  if (file.size > 20_000_000) throw new Error("Reference images are limited to 20 MB before optimization.");
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("The reference image could not be read."));
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const candidate = new Image();
+    candidate.onload = () => resolve(candidate);
+    candidate.onerror = () => reject(new Error("The selected image is not a readable image."));
+    candidate.src = source;
+  });
+  const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/webp", 0.82);
+}
+
+export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingImportHandled, pendingProject, onPendingProjectHandled, latestCaptureImage, onDirtyChange }: { initialProfileId: string; pendingImport: PendingImport | null; onPendingImportHandled: (id: string) => void; pendingProject: BlueprintProjectRecord | null; onPendingProjectHandled: (id: string) => void; latestCaptureImage: string | null; onDirtyChange?: (dirty: boolean) => void }) {
   const [initialRecovery] = useState(() => loadBlueprintRecovery());
   const [history, setHistory] = useState<BlueprintWorkspaceHistory>(() => initialRecovery?.payload.history ?? createWorkspaceHistory(createBlankBlueprint(), initialProfileId));
   const canvasRef = useRef<SVGSVGElement>(null);
@@ -95,6 +119,8 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   const [pixiCamera, setPixiCamera] = useState<BlueprintCamera>(initialRecovery?.payload.workspace.camera ?? { x: 0, y: 0, zoom: 1 });
   const [editorFocused, setEditorFocused] = useState(false);
   const [showBuildMenu, setShowBuildMenu] = useState(false);
+  const [referenceLayer, setReferenceLayer] = useState<BlueprintReferenceLayer | undefined>(initialRecovery?.payload.workspace.referenceLayer);
+  const [saveDialog, setSaveDialog] = useState<{ saveAs: boolean; name: string } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragPreview, setDragPreview] = useState<{ ids: number[]; dx: number; dy: number } | null>(null);
@@ -147,25 +173,25 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   }, [snapshot]);
   const blocking = reportState.report?.diagnostics.filter((entry) => entry.severity === "error") ?? [];
   const exportReady = Boolean(reportState.report?.roundTrip.semanticallyEquivalent && !blocking.length);
-  const dirty = project ? encodeBlueprint(project.document) !== encodeBlueprint(snapshot.document) : history.past.length > 0 || entities.length > 0;
+  const dirty = project ? encodeBlueprint(project.document) !== encodeBlueprint(snapshot.document) || JSON.stringify(project.referenceLayer) !== JSON.stringify(referenceLayer) : history.past.length > 0 || entities.length > 0 || Boolean(referenceLayer);
   const viewWidth = 48 / zoom;
   const viewHeight = 32 / zoom;
   const viewBox = `${pan.x - viewWidth / 2} ${pan.y - viewHeight / 2} ${viewWidth} ${viewHeight}`;
 
   const announce = (message: string, tone: typeof status.tone = "success") => setStatus((current) => ({ message, tone, revision: current.revision + 1 }));
-  const checkpointRecovery = () => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool });
+  const checkpointRecovery = () => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool, referenceLayer });
 
   useEffect(() => {
     if (blocking.length > 0 || reportState.error) setValidationExpanded(true);
   }, [blocking.length, reportState.error]);
   useEffect(() => {
-    const timer = window.setTimeout(() => saveBlueprintRecovery(history, { camera: pixiCamera, canvasEngine, tool }), 500);
+    const timer = window.setTimeout(() => saveBlueprintRecovery(history, { camera: pixiCamera, canvasEngine, tool, referenceLayer }), 500);
     return () => window.clearTimeout(timer);
-  }, [history, pixiCamera, canvasEngine, tool]);
+  }, [history, pixiCamera, canvasEngine, tool, referenceLayer]);
   useEffect(() => {
-    const timer = window.setInterval(() => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool }), 5 * 60_000);
+    const timer = window.setInterval(() => createBlueprintRecoveryCheckpoint(history, { camera: pixiCamera, canvasEngine, tool, referenceLayer }), 5 * 60_000);
     return () => window.clearInterval(timer);
-  }, [history, pixiCamera, canvasEngine, tool]);
+  }, [history, pixiCamera, canvasEngine, tool, referenceLayer]);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
     const warnBeforeClose = (event: BeforeUnloadEvent) => {
@@ -196,6 +222,11 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     importBlueprintText(pendingImport.text, "Pasted blueprint");
     onPendingImportHandled(pendingImport.id);
   }, [pendingImport]);
+  useEffect(() => {
+    if (!pendingProject) return;
+    openProject(pendingProject);
+    onPendingProjectHandled(pendingProject.id);
+  }, [pendingProject]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -204,7 +235,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       const lower = event.key.toLowerCase();
       if (canvasEngine === "advanced" && !editorFocused) return;
       if (lower === "e" && !event.ctrlKey && editable) { event.preventDefault(); setShowBuildMenu((value) => !value); announce("Factorio-style build menu toggled.", "info"); return; }
-      if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
+      if (event.ctrlKey && lower === "n") { event.preventDefault(); checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setReferenceLayer(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); return; }
       if (event.ctrlKey && lower === "s") { event.preventDefault(); saveProject(); return; }
       if (event.ctrlKey && lower === "z") { event.preventDefault(); setHistory(event.shiftKey ? redoWorkspace : undoWorkspace); announce(event.shiftKey ? "Redo applied." : "Undo applied."); return; }
       if (event.ctrlKey && lower === "y") { event.preventDefault(); setHistory(redoWorkspace); announce("Redo applied."); return; }
@@ -250,6 +281,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       checkpointRecovery();
       setHistory((current) => replaceWorkspaceDocument(current, decoded.document));
       setProject(undefined);
+      setReferenceLayer(undefined);
       setDocumentSource("imported");
       setShowImport(false);
       setTool("select");
@@ -273,6 +305,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       setHistory((current) => replaceWorkspaceDocument(current, result.document));
       localStorage.setItem(draftKey, familyId);
       setProject(undefined);
+      setReferenceLayer(undefined);
       setDocumentSource("generated");
       setShowGenerate(false);
       announce(`${result.label} generated. ${result.validation.checks.filter((check) => check.passed).length}/${result.validation.checks.length} generation checks passed.`);
@@ -381,14 +414,21 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     const existing = saveAs ? undefined : project;
     const root = snapshot.document.blueprint ?? snapshot.document.blueprint_book ?? snapshot.document.deconstruction_planner ?? snapshot.document.upgrade_planner;
     const fallback = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : "Untitled blueprint";
-    const requestedName = existing?.name ?? window.prompt("Name this blueprint:", saveAs && project ? `${project.name} copy` : fallback);
-    if (requestedName === null) return;
+    if (!existing) {
+      setSaveDialog({ saveAs, name: saveAs && project ? `${project.name} copy` : fallback });
+      return;
+    }
+    persistProject(existing.name, existing);
+  }
+
+  function persistProject(requestedName: string, existing: BlueprintProjectRecord | undefined) {
     if (!requestedName.trim()) { announce("A saved blueprint needs a name.", "error"); return; }
     try {
-      const record = saveBlueprintProject(snapshot, existing, { name: requestedName, tags: existing?.tags ?? (saveAs ? project?.tags : undefined), source: existing?.source ?? project?.source ?? documentSource });
+      const record = saveBlueprintProject(snapshot, existing, { name: requestedName, tags: existing?.tags ?? project?.tags, source: existing?.source ?? project?.source ?? documentSource, referenceLayer });
       setProject(record);
       setDocumentSource(record.source);
       setProjects(listBlueprintProjects());
+      setSaveDialog(null);
       announce(`Saved "${record.name}" locally${record.revisions.length ? ` with ${record.revisions.length} recoverable revision${record.revisions.length === 1 ? "" : "s"}` : ""}.`);
     }
     catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
@@ -476,8 +516,23 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     checkpointRecovery();
     setHistory((current) => replaceWorkspaceDocument(current, record.document, record.profileId));
     setProject(record);
+    setReferenceLayer(record.referenceLayer);
     setDocumentSource(record.source);
     announce(`Opened “${record.name}”.`);
+  }
+
+  async function importReference(file: File) {
+    try {
+      const imageDataUrl = await prepareReferenceImage(file);
+      setReferenceLayer({ name: file.name, imageDataUrl, opacity: 0.45, x: 0, y: 0, widthTiles: 40, rotation: 0, visible: true, locked: true });
+      announce(`Reference image "${file.name}" added beneath the blueprint. It will not be included in Factorio export.`);
+    } catch (reason) { announce(reason instanceof Error ? reason.message : String(reason), "error"); }
+  }
+
+  function useLatestCapture() {
+    if (!latestCaptureImage) return;
+    setReferenceLayer({ name: "Latest Factorio capture", imageDataUrl: latestCaptureImage, opacity: 0.45, x: 0, y: 0, widthTiles: 40, rotation: 0, visible: true, locked: true });
+    announce("Latest retained Factorio capture added beneath the blueprint. It will not be exported.");
   }
 
   function placeOnAdvancedCanvas(placements: EditorPlacement[]) {
@@ -505,7 +560,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     <header className="page-header bpw-heading"><div><span className="eyebrow">BLUEPRINT STUDIO</span><h1>Build, inspect, and save</h1><p>Edit game-ready blueprints with automatic recovery and a searchable local library.</p></div><span className={`verified-chip ${exportReady ? "" : "warning"}`}><i />{exportReady ? "Export ready" : "Review required"}</span></header>
     <section className="content-card bpw-toolbar" aria-label="Blueprint document actions">
       <div className="bpw-toolbar-group" aria-label="Create or open blueprint">
-        <button title="New blueprint (Ctrl+N)" onClick={() => { checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); }}>New</button>
+        <button title="New blueprint (Ctrl+N)" onClick={() => { checkpointRecovery(); setHistory(createWorkspaceHistory(createBlankBlueprint(), snapshot.profileId)); setProject(undefined); setReferenceLayer(undefined); setDocumentSource("created"); announce("Started a blank blueprint; the prior document remains in recovery checkpoints."); }}>New</button>
         <button className={showImport ? "active" : ""} onClick={() => { setShowImport((value) => !value); announce("Import panel toggled.", "info"); }}>Import</button>
         <button className={showGenerate ? "active" : ""} onClick={() => { setShowGenerate((value) => !value); announce("Generator panel toggled.", "info"); }}>Generate</button>
       </div>
@@ -520,6 +575,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
       </div>
     </section>
     <p key={status.revision} className={`bpw-status ${status.tone}`} role={status.tone === "error" ? "alert" : "status"} aria-live="polite"><i />{status.message}</p>
+    {saveDialog && <div className="bpw-build-menu-layer" onPointerDown={(event) => { if (event.target === event.currentTarget) setSaveDialog(null); }}><form className="content-card bpw-save-dialog" onSubmit={(event) => { event.preventDefault(); persistProject(saveDialog.name, saveDialog.saveAs ? undefined : project); }}><span className="eyebrow">SAVE TO LIBRARY</span><h2>{saveDialog.saveAs ? "Save a blueprint copy" : "Name this blueprint"}</h2><label>Blueprint name<input autoFocus value={saveDialog.name} onChange={(event) => setSaveDialog({ ...saveDialog, name: event.target.value })} /></label><p>The project appears immediately under Library → Blueprints.</p><div><button type="button" onClick={() => setSaveDialog(null)}>Cancel</button><button className="save-button" type="submit">Save blueprint</button></div></form></div>}
     {liveIntent && <section className="content-card bpw-live-intent"><div><span className="eyebrow">LIVE SESSION HANDOFF</span><strong>{liveIntent.goal || "Inspect and improve the captured factory area"}</strong><small>{liveIntent.selectedEntity ? `Selected: ${title(liveIntent.selectedEntity)}` : "No entity selected"}{liveIntent.surface ? ` · ${liveIntent.surface}` : ""}</small></div><span>Reference evidence remains in Factory Vision</span></section>}
 
     {showImport && <section className="content-card bpw-popover"><div className="card-heading"><div><span className="eyebrow">LOCAL IMPORT</span><h2>Paste a Factorio string</h2></div><span>Auto-opens from any page</span></div><label>Blueprint exchange string or JSON<textarea autoFocus value={importDraft} spellCheck={false} onChange={(event) => setImportDraft(event.target.value)} rows={5} placeholder="Paste a Factorio string beginning with 0…" /></label><div><button className="save-button" disabled={busy === "import" || !importDraft.trim()} onClick={() => importBlueprintText(importDraft)}>{busy === "import" ? "Opening…" : "Open blueprint"}</button><button className="secondary-button" onClick={() => { const fixture = encodeBlueprint(SAMPLE_CIRCUIT_BLUEPRINT); setImportDraft(fixture); announce("Safe fixture loaded. Select Open blueprint to inspect it.", "info"); }}>Load safe fixture</button><button className="secondary-button" onClick={() => { setImportDraft(""); announce("Import field cleared.", "info"); }}>Clear</button></div></section>}
@@ -529,7 +585,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
     {showBuildMenu && canvasEngine === "advanced" && <div className="bpw-build-menu-layer" onPointerDown={(event) => { if (event.target === event.currentTarget) closeBuildMenu(); }}>
       <section className="content-card bpw-build-menu" role="dialog" aria-modal="true" aria-label="Factorio-style entity build menu">
-        <div className="card-heading"><div><span className="eyebrow">BUILD MENU</span><h2>Choose an entity</h2></div><button className="ghost-button" onClick={closeBuildMenu} aria-label="Close build menu">Close <kbd>Esc</kbd></button></div>
+        <div className="card-heading"><div><span className="eyebrow">INVENTORY</span><h2>Choose an entity</h2></div><button className="ghost-button" onClick={closeBuildMenu} aria-label="Close build menu">Close <kbd>Esc</kbd></button></div>
         <label className="bpw-search"><span>Find an entity</span><input autoFocus value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
         <div className="bpw-category-tabs" aria-label="Entity categories"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
         <div className="bpw-build-grid">{visiblePalette.map((item) => <button key={item.name} disabled={!editable} className={tool === item.name ? "active" : ""} title={`${item.label} · ${item.name}`} onClick={() => { setTool(item.name); closeBuildMenu(); announce(`${item.label} tool active. Click or drag on the canvas to build.`, "info"); }}>{iconMap[item.name] ? <img src={iconMap[item.name]} alt="" /> : <span className="bpw-fallback-icon" style={{ background: colors[item.category] }}>{item.label.slice(0, 2).toUpperCase()}</span>}<span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}</button>)}</div>
@@ -541,6 +597,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     <div className="bpw-layout">
       <aside className={`content-card bpw-palette ${!editable ? "disabled" : ""}`}>
         <div className="card-heading"><div><span className="eyebrow">ENTITY PALETTE</span><h2>Build</h2></div><span>{visiblePalette.length}</span></div>
+        <button className="bpw-open-inventory" onClick={() => { setShowBuildMenu(true); setEditorFocused(true); }}>Open inventory <kbd>E</kbd></button>
         <label className="bpw-search"><span>Find an entity</span><input value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)} placeholder="Search belts, machines…" /></label>
         <div className="bpw-category-tabs"><button className={paletteCategory === "all" ? "active" : ""} onClick={() => setPaletteCategory("all")}>All</button>{entityCategoryOrder.filter((category) => category !== "other").map((category) => <button key={category} className={paletteCategory === category ? "active" : ""} onClick={() => setPaletteCategory(category)}>{categoryLabels[category]}</button>)}</div>
         <div className="bpw-palette-list">
@@ -554,10 +611,12 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
 
       <section className="content-card bpw-canvas-card">
         <div className="bpw-engine-bar"><span>Canvas engine</span><div className="bpw-engine-switch" role="group" aria-label="Canvas renderer"><button className={canvasEngine === "advanced" ? "active" : ""} onClick={() => { setCanvasEngine("advanced"); setTool("select"); announce("Advanced Pixi canvas active. Compatibility editing remains available during this checkpoint.", "info"); }}>Advanced</button><button className={canvasEngine === "compatibility" ? "active" : ""} onClick={() => { setCanvasEngine("compatibility"); announce("Compatibility editor active.", "info"); }}>Compatibility</button></div></div>
+        <details className="bpw-reference-panel"><summary><span>Terrain reference</span><strong>{referenceLayer ? referenceLayer.visible ? "Visible" : "Hidden" : "None"}</strong></summary><div className="bpw-reference-actions"><label className="bpw-file-button">Import screenshot<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importReference(file); event.currentTarget.value = ""; }} /></label><button disabled={!latestCaptureImage} onClick={useLatestCapture}>Use latest Factorio capture</button>{referenceLayer && <button className="danger" onClick={() => setReferenceLayer(undefined)}>Remove</button>}</div>{referenceLayer && <div className="bpw-reference-controls"><label>Opacity<input type="range" min="0.05" max="1" step="0.05" value={referenceLayer.opacity} disabled={referenceLayer.locked} onChange={(event) => setReferenceLayer({ ...referenceLayer, opacity: Number(event.target.value) })} /></label><label>Width (tiles)<input type="number" min="1" max="10000" value={referenceLayer.widthTiles} disabled={referenceLayer.locked} onChange={(event) => setReferenceLayer({ ...referenceLayer, widthTiles: Number(event.target.value) })} /></label><label>X<input type="number" value={referenceLayer.x} disabled={referenceLayer.locked} onChange={(event) => setReferenceLayer({ ...referenceLayer, x: Number(event.target.value) })} /></label><label>Y<input type="number" value={referenceLayer.y} disabled={referenceLayer.locked} onChange={(event) => setReferenceLayer({ ...referenceLayer, y: Number(event.target.value) })} /></label><label>Rotate<input type="number" min="-180" max="180" value={referenceLayer.rotation} disabled={referenceLayer.locked} onChange={(event) => setReferenceLayer({ ...referenceLayer, rotation: Number(event.target.value) })} /></label><button onClick={() => setReferenceLayer({ ...referenceLayer, visible: !referenceLayer.visible })}>{referenceLayer.visible ? "Hide" : "Show"}</button><button onClick={() => setReferenceLayer({ ...referenceLayer, locked: !referenceLayer.locked })}>{referenceLayer.locked ? "Unlock controls" : "Lock controls"}</button></div>}<small>Visual guide only. Reference pixels persist with this project and its recovery draft, but never enter Factorio blueprint export.</small></details>
         {canvasEngine === "advanced" && <Suspense fallback={<div className="bpw-pixi-shell"><span className="bpw-pixi-loading">Loading advanced renderer…</span></div>}><BlueprintPixiCanvas
           entities={entities}
           selection={snapshot.selection}
           iconMap={iconMap}
+          referenceLayer={referenceLayer}
           camera={pixiCamera}
           tool={tool}
           focused={editorFocused}
@@ -572,6 +631,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
         <div className="bpw-canvas-tools"><span>{entities.length} entities · {snapshot.selection.length} selected{entityClipboard.length ? ` · ${entityClipboard.length} copied` : ""}</span><button title="Zoom out" onClick={() => setZoom((value) => Math.max(.5, value / 1.25))}>−</button><b>{Math.round(zoom * 100)}%</b><button title="Zoom in" onClick={() => setZoom((value) => Math.min(3, value * 1.25))}>+</button><button onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); announce("Canvas centered at 100% zoom.", "info"); }}>Center</button></div>
         <svg ref={canvasRef} className={`bpw-canvas ${tool !== "select" ? "placing" : "selecting"}`} viewBox={viewBox} onPointerDown={canvasPointerDown} onPointerMove={canvasPointerMove} onPointerUp={canvasPointerUp} onPointerCancel={() => { placementDrag.current = null; marqueeDrag.current = null; setMarquee(null); }}>
           <defs><pattern id="bpw-grid-small" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="rgba(118,137,151,.2)" strokeWidth=".035" /></pattern><pattern id="bpw-grid-large" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#bpw-grid-small)" /><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(143,164,177,.24)" strokeWidth=".07" /></pattern></defs>
+          {referenceLayer?.visible && <image href={referenceLayer.imageDataUrl} x={referenceLayer.x - referenceLayer.widthTiles / 2} y={referenceLayer.y - referenceLayer.widthTiles * .5625 / 2} width={referenceLayer.widthTiles} height={referenceLayer.widthTiles * .5625} opacity={referenceLayer.opacity} transform={`rotate(${referenceLayer.rotation} ${referenceLayer.x} ${referenceLayer.y})`} preserveAspectRatio="xMidYMid meet" pointerEvents="none" />}
           <rect x={pan.x - viewWidth} y={pan.y - viewHeight} width={viewWidth * 2} height={viewHeight * 2} fill="url(#bpw-grid-large)" />
           <line x1={pan.x - viewWidth} x2={pan.x + viewWidth} y1="0" y2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" /><line y1={pan.y - viewHeight} y2={pan.y + viewHeight} x1="0" x2="0" stroke="rgba(222,153,94,.3)" strokeWidth=".08" pointerEvents="none" />
           {entities.map((entity) => {

@@ -162,10 +162,14 @@ fn factorio_data_candidates(configured: Option<&str>) -> Vec<PathBuf> {
         for variable in ["ProgramFiles(x86)", "ProgramFiles"] {
             if let Some(root) = std::env::var_os(variable) {
                 let root = PathBuf::from(root);
-                candidates.push(root.join("Steam").join("steamapps").join("common").join("Factorio"));
+                let steam_root = root.join("Steam");
+                candidates.push(steam_root.join("steamapps").join("common").join("Factorio"));
+                candidates.extend(steam_library_roots(&steam_root).into_iter().map(|library| library.join("steamapps").join("common").join("Factorio")));
                 candidates.push(root.join("Factorio"));
             }
         }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") { candidates.push(PathBuf::from(local).join("Programs").join("Factorio")); }
+        if let Some(profile) = std::env::var_os("USERPROFILE") { candidates.push(PathBuf::from(profile).join("scoop").join("apps").join("factorio").join("current")); }
     }
     #[cfg(target_os = "macos")]
     if let Some(home) = std::env::var_os("HOME") {
@@ -177,7 +181,23 @@ fn factorio_data_candidates(configured: Option<&str>) -> Vec<PathBuf> {
         candidates.push(home.join(".steam/steam/steamapps/common/Factorio"));
         candidates.push(home.join(".local/share/Steam/steamapps/common/Factorio"));
     }
-    candidates
+    let mut unique = Vec::new();
+    for candidate in candidates {
+        if !unique.contains(&candidate) { unique.push(candidate); }
+    }
+    unique
+}
+
+#[cfg(target_os = "windows")]
+fn steam_library_roots(steam_root: &Path) -> Vec<PathBuf> {
+    let manifest = steam_root.join("steamapps").join("libraryfolders.vdf");
+    let Ok(contents) = fs::read_to_string(manifest) else { return Vec::new(); };
+    contents.lines().filter_map(|line| {
+        let fields = line.split('"').collect::<Vec<_>>();
+        if fields.len() >= 4 && fields[1].trim().eq_ignore_ascii_case("path") {
+            Some(PathBuf::from(fields[3].replace("\\\\", "\\")))
+        } else { None }
+    }).collect()
 }
 
 fn as_factorio_data_dir(candidate: &Path) -> Option<PathBuf> {

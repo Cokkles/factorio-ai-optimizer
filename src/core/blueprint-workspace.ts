@@ -3,7 +3,7 @@ import { encodeBlueprint } from "./blueprint-codec.ts";
 import type { BlueprintAnalysisReport, BlueprintDocument, BlueprintEntity, BlueprintPayload } from "./blueprint-types.ts";
 
 export const BLUEPRINT_WORKSPACE_SCHEMA_VERSION = 1;
-export const BLUEPRINT_PROJECT_SCHEMA_VERSION = 2;
+export const BLUEPRINT_PROJECT_SCHEMA_VERSION = 3;
 export const MAX_WORKSPACE_ENTITIES = 10_000;
 export const MAX_BLUEPRINT_PROJECT_REVISIONS = 10;
 
@@ -30,7 +30,20 @@ export interface BlueprintProjectRecord {
   tags: string[];
   favorite: boolean;
   source: BlueprintProjectSource;
+  referenceLayer?: BlueprintReferenceLayer;
   revisions: BlueprintProjectRevision[];
+}
+
+export interface BlueprintReferenceLayer {
+  name: string;
+  imageDataUrl: string;
+  opacity: number;
+  x: number;
+  y: number;
+  widthTiles: number;
+  rotation: number;
+  visible: boolean;
+  locked: boolean;
 }
 
 export type BlueprintProjectSource = "created" | "imported" | "generated" | "recovered";
@@ -48,6 +61,7 @@ export interface BlueprintProjectMetadata {
   tags?: string[];
   favorite?: boolean;
   source?: BlueprintProjectSource;
+  referenceLayer?: BlueprintReferenceLayer | null;
 }
 
 export interface EntityPlacement {
@@ -355,6 +369,24 @@ export function analyzeWorkspace(snapshot: BlueprintWorkspaceSnapshot): Blueprin
 
 const projectSources = new Set<BlueprintProjectSource>(["created", "imported", "generated", "recovered"]);
 
+export function normalizeBlueprintReferenceLayer(value: unknown): BlueprintReferenceLayer | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const layer = value as Partial<BlueprintReferenceLayer>;
+  if (typeof layer.imageDataUrl !== "string" || !/^data:image\/(?:png|jpeg|webp);base64,/.test(layer.imageDataUrl) || layer.imageDataUrl.length > 12_000_000) return undefined;
+  const finite = (candidate: unknown, fallback: number) => typeof candidate === "number" && Number.isFinite(candidate) ? candidate : fallback;
+  return {
+    name: typeof layer.name === "string" && layer.name.trim() ? layer.name.trim().slice(0, 128) : "Factory reference",
+    imageDataUrl: layer.imageDataUrl,
+    opacity: Math.max(0.05, Math.min(1, finite(layer.opacity, 0.45))),
+    x: Math.max(-1_000_000, Math.min(1_000_000, finite(layer.x, 0))),
+    y: Math.max(-1_000_000, Math.min(1_000_000, finite(layer.y, 0))),
+    widthTiles: Math.max(1, Math.min(10_000, finite(layer.widthTiles, 40))),
+    rotation: Math.max(-180, Math.min(180, finite(layer.rotation, 0))),
+    visible: layer.visible !== false,
+    locked: layer.locked !== false
+  };
+}
+
 export function normalizeBlueprintProjectTags(tags: readonly string[]): string[] {
   return [...new Set(tags.map((tag) => tag.trim().toLowerCase().slice(0, 32)).filter(Boolean))].slice(0, 12);
 }
@@ -362,7 +394,7 @@ export function normalizeBlueprintProjectTags(tags: readonly string[]): string[]
 export function migrateBlueprintProjectRecord(value: unknown): BlueprintProjectRecord | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  if (record.schemaVersion !== 1 && record.schemaVersion !== BLUEPRINT_PROJECT_SCHEMA_VERSION) return null;
+  if (record.schemaVersion !== 1 && record.schemaVersion !== 2 && record.schemaVersion !== BLUEPRINT_PROJECT_SCHEMA_VERSION) return null;
   if (typeof record.id !== "string" || typeof record.name !== "string" || typeof record.createdAt !== "string" || typeof record.updatedAt !== "string" || typeof record.profileId !== "string" || !record.document || typeof record.document !== "object") return null;
   const revisions = Array.isArray(record.revisions) ? record.revisions.flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
@@ -381,6 +413,7 @@ export function migrateBlueprintProjectRecord(value: unknown): BlueprintProjectR
     tags: normalizeBlueprintProjectTags(Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === "string") : []),
     favorite: record.favorite === true,
     source: projectSources.has(record.source as BlueprintProjectSource) ? record.source as BlueprintProjectSource : "created",
+    referenceLayer: normalizeBlueprintReferenceLayer(record.referenceLayer),
     revisions
   };
 }
@@ -390,6 +423,7 @@ export function createProjectRecord(snapshot: BlueprintWorkspaceSnapshot, existi
   const root = snapshot.document.blueprint ?? snapshot.document.blueprint_book ?? snapshot.document.deconstruction_planner ?? snapshot.document.upgrade_planner;
   const fallbackName = typeof root?.label === "string" && root.label.trim() ? root.label.trim() : snapshot.document.blueprint_book ? "Untitled blueprint book" : snapshot.document.deconstruction_planner ? "Untitled deconstruction planner" : snapshot.document.upgrade_planner ? "Untitled upgrade planner" : "Untitled blueprint";
   const name = metadata.name?.trim() || existing?.name || fallbackName;
+  const referenceLayer = metadata.referenceLayer === null ? undefined : normalizeBlueprintReferenceLayer(metadata.referenceLayer ?? existing?.referenceLayer);
   const changed = Boolean(existing && (existing.name !== name || existing.profileId !== snapshot.profileId || JSON.stringify(existing.document) !== JSON.stringify(snapshot.document)));
   const revisions = existing ? [
     ...(changed ? [{ id: crypto.randomUUID(), savedAt: now, name: existing.name, profileId: existing.profileId, document: clone(existing.document) }] : []),
@@ -406,6 +440,7 @@ export function createProjectRecord(snapshot: BlueprintWorkspaceSnapshot, existi
     tags: normalizeBlueprintProjectTags(metadata.tags ?? existing?.tags ?? []),
     favorite: metadata.favorite ?? existing?.favorite ?? false,
     source: metadata.source ?? existing?.source ?? "created",
+    referenceLayer,
     revisions
   };
 }

@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.9
+## Current acceptance target - Version 0.8.10
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -63,6 +63,7 @@ does not imply the entire future subsystem is finished.
 | 8E | Blueprint Studio UI consolidation | Automated acceptance candidate |
 | 8F | Navigation and editor shell consolidation | Automated acceptance candidate |
 | 8G | Unified production planning | Automated acceptance candidate |
+| 8H | Blueprint integration and terrain references | Automated acceptance candidate |
 | 9 | Proactive bottleneck detection | Planned |
 | 10 | Advanced factory optimization | Planned |
 | 11 | Personalized learning companion | Planned |
@@ -197,6 +198,23 @@ optional Customize section. Ask Companion updates the same deterministic plan
 through the existing local intent parser, and its right rail appears only while
 that mode is active. Common drill, furnace, and belt ratios remain available as
 an expandable reference inside Plan rather than a competing navigation item.
+
+## Phase 8H delivered scope
+
+Version `0.8.10` makes Library the single visible home for both named blueprint
+projects and production plans. Blueprint Save uses an internal dialog and saved
+projects open directly back into Blueprint Studio. The permanent entity rail is
+reduced to the active tool and one inventory button; `E` opens a bounded,
+icon-first Factorio-style inventory without moving the canvas. Artwork remains
+local: the desktop app resolves prototype icon references against an installed
+Factorio data folder, including Steam libraries on non-default drives, and uses
+labelled fallbacks when files are unavailable.
+
+Blueprint Studio can also import a screenshot or reuse the latest explicitly
+captured Factorio image as a visual layer beneath the grid. Opacity, position,
+scale, rotation, visibility, and control locking are stored with named projects
+and recovery drafts. Reference pixels are deliberately excluded from Factorio
+blueprint exchange strings.
 
 ## Phase 8B delivered scope
 

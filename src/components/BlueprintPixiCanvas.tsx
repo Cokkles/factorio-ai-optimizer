@@ -25,6 +25,7 @@ import type {
   BlueprintEntity,
   BlueprintEntityCategory,
 } from "../core/blueprint-types.ts";
+import type { BlueprintReferenceLayer } from "../core/blueprint-workspace.ts";
 
 const TILE = 32;
 const categoryColors: Record<BlueprintEntityCategory, number> = {
@@ -76,6 +77,7 @@ export interface BlueprintPixiCanvasProps {
   entities: readonly BlueprintEntity[];
   selection: readonly number[];
   iconMap: Readonly<Record<string, string>>;
+  referenceLayer?: BlueprintReferenceLayer;
   camera: BlueprintCamera;
   tool: string;
   focused: boolean;
@@ -202,6 +204,7 @@ export function BlueprintPixiCanvas({
   entities,
   selection,
   iconMap,
+  referenceLayer,
   camera,
   tool,
   focused,
@@ -280,6 +283,17 @@ export function BlueprintPixiCanvas({
     runtime.world
       .removeChildren()
       .forEach((child) => child.destroy({ children: true }));
+    if (referenceLayer?.visible) {
+      const reference = new Sprite(Texture.from(referenceLayer.imageDataUrl));
+      reference.anchor.set(0.5);
+      reference.position.set(referenceLayer.x * TILE, referenceLayer.y * TILE);
+      reference.width = referenceLayer.widthTiles * TILE;
+      reference.height = referenceLayer.widthTiles * TILE * 0.5625;
+      reference.rotation = referenceLayer.rotation * Math.PI / 180;
+      reference.alpha = referenceLayer.opacity;
+      reference.eventMode = "none";
+      runtime.world.addChild(reference);
+    }
     drawGrid(runtime.world, model);
     const moveOffset =
       interaction?.kind === "move"
@@ -338,7 +352,7 @@ export function BlueprintPixiCanvas({
       );
     }
     applyCamera(cameraRef.current);
-  }, [model, ready, interaction, tool, iconMap]);
+  }, [model, ready, interaction, tool, iconMap, referenceLayer]);
 
   useEffect(() => {
     const host = hostRef.current;

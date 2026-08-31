@@ -38,13 +38,14 @@ test("blueprint library migrates, versions, organizes, duplicates, restores, and
   };
   storage.setItem("factorio-ai-companion.blueprint-projects.v1", JSON.stringify([legacy]));
   const migrated = listBlueprintProjects()[0]!;
-  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.schemaVersion, 3);
   assert.deepEqual(migrated.tags, []);
 
   const initial = createWorkspaceHistory(migrated.document, migrated.profileId).present;
   const edited = addWorkspaceEntity(initial, { name: "transport-belt", x: 0.5, y: 0.5 });
-  const saved = saveBlueprintProject(edited, migrated, { name: "Starter bus", source: "imported" });
+  const saved = saveBlueprintProject(edited, migrated, { name: "Starter bus", source: "imported", referenceLayer: { name: "Ore patch", imageDataUrl: "data:image/png;base64,AAAA", opacity: .4, x: 2, y: -3, widthTiles: 32, rotation: 5, visible: true, locked: true } });
   assert.equal(saved.revisions.length, 1);
+  assert.equal(saved.referenceLayer?.name, "Ore patch");
   const organized = updateBlueprintProjectMetadata(saved.id, { tags: ["Bus", "early game"], favorite: true });
   assert.deepEqual(organized.tags, ["bus", "early game"]);
   assert.equal(organized.revisions.length, 1);

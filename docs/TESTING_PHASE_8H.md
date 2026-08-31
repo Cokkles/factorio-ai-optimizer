@@ -1,6 +1,6 @@
 # Phase 8H acceptance - Blueprint integration and terrain references
 
-Version `0.8.10` consolidates saved work, reduces editor duplication, reads
+Version `0.8.11` consolidates saved work, reduces editor duplication, reads
 icons from the player's installed game, and adds a visual screenshot underlay.
 All behavior remains local and deterministic; no AI request is required.
 
@@ -32,6 +32,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
    canvas, does not move page content, and closes with `Escape` or outside click.
 2. Confirm slots are icon-first and tooltips reveal full entity names. Search
    and every category tab must still filter the same 56-entry catalogue.
+   Place a belt, inserter, and assembler and confirm the same artwork appears on
+   the advanced canvas after its local images finish decoding.
 3. With Factorio installed but not running, confirm artwork loads automatically.
    Test a non-default Steam library if available. If discovery fails, expand
    **Local Factorio artwork**, select the Factorio folder, and retry.

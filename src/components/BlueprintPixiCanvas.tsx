@@ -112,6 +112,7 @@ function drawGrid(world: Container, model: readonly BlueprintRenderEntity[]) {
 
 function drawEntity(
   entity: BlueprintRenderEntity,
+  texture?: Texture,
   offset: EditorPoint = { x: 0, y: 0 },
   alpha = 1,
 ): Container {
@@ -128,7 +129,7 @@ function drawEntity(
     .roundRect(-width / 2, -height / 2, width, height, Math.min(7, TILE * 0.18))
     .fill({
       color: categoryColors[entity.category],
-      alpha: entity.iconUrl ? 0.38 : 0.88,
+      alpha: texture ? 0.38 : 0.88,
     })
     .stroke({
       color: entity.selected ? 0xffefbf : 0xd9dfda,
@@ -136,8 +137,8 @@ function drawEntity(
       alpha: entity.selected ? 1 : 0.55,
     });
   container.addChild(body);
-  if (entity.iconUrl) {
-    const sprite = new Sprite(Texture.from(entity.iconUrl));
+  if (texture) {
+    const sprite = new Sprite(texture);
     sprite.anchor.set(0.5);
     sprite.scale.set(
       Math.min(
@@ -168,6 +169,16 @@ function drawEntity(
     .fill({ color: 0xffdf75, alpha: 0.95 });
   container.addChild(direction);
   return container;
+}
+
+function decodeTexture(dataUrl: string): Promise<Texture> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => resolve(Texture.from(image));
+    image.onerror = () => reject(new Error("Artwork could not be decoded by the canvas."));
+    image.src = dataUrl;
+  });
 }
 
 function worldPoint(
@@ -221,10 +232,31 @@ export function BlueprintPixiCanvas({
   const interactionRef = useRef<Interaction | null>(null);
   const [interaction, setInteraction] = useState<Interaction | null>(null);
   const [ready, setReady] = useState(false);
+  const [iconTextures, setIconTextures] = useState<Record<string, Texture>>({});
+  const [referenceTexture, setReferenceTexture] = useState<Texture | undefined>();
   const model = useMemo(
     () => createBlueprintRenderModel(entities, selection, iconMap),
     [entities, selection, iconMap],
   );
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all(Object.entries(iconMap).map(async ([name, dataUrl]) => {
+      try { return [name, await decodeTexture(dataUrl)] as const; }
+      catch { return null; }
+    })).then((entries) => {
+      if (active) setIconTextures(Object.fromEntries(entries.filter((entry): entry is readonly [string, Texture] => Boolean(entry))));
+    });
+    return () => { active = false; };
+  }, [iconMap]);
+
+  useEffect(() => {
+    let active = true;
+    const dataUrl = referenceLayer?.imageDataUrl;
+    if (!dataUrl) { setReferenceTexture(undefined); return () => { active = false; }; }
+    void decodeTexture(dataUrl).then((texture) => { if (active) setReferenceTexture(texture); }).catch(() => { if (active) setReferenceTexture(undefined); });
+    return () => { active = false; };
+  }, [referenceLayer?.imageDataUrl]);
 
   const applyCamera = (next: BlueprintCamera) => {
     cameraRef.current = next;
@@ -283,8 +315,8 @@ export function BlueprintPixiCanvas({
     runtime.world
       .removeChildren()
       .forEach((child) => child.destroy({ children: true }));
-    if (referenceLayer?.visible) {
-      const reference = new Sprite(Texture.from(referenceLayer.imageDataUrl));
+    if (referenceLayer?.visible && referenceTexture) {
+      const reference = new Sprite(referenceTexture);
       reference.anchor.set(0.5);
       reference.position.set(referenceLayer.x * TILE, referenceLayer.y * TILE);
       reference.width = referenceLayer.widthTiles * TILE;
@@ -306,6 +338,7 @@ export function BlueprintPixiCanvas({
       runtime.world.addChild(
         drawEntity(
           entity,
+          iconTextures[entity.name],
           interaction?.kind === "move" &&
             interaction.ids.includes(entity.entityNumber)
             ? moveOffset
@@ -330,7 +363,7 @@ export function BlueprintPixiCanvas({
           [],
           iconMap,
         )[0];
-        if (source) runtime.world.addChild(drawEntity(source, undefined, 0.58));
+        if (source) runtime.world.addChild(drawEntity(source, iconTextures[source.name], undefined, 0.58));
       }
     }
     if (interaction?.kind === "marquee") {
@@ -352,7 +385,7 @@ export function BlueprintPixiCanvas({
       );
     }
     applyCamera(cameraRef.current);
-  }, [model, ready, interaction, tool, iconMap, referenceLayer]);
+  }, [model, ready, interaction, tool, iconTextures, referenceLayer, referenceTexture]);
 
   useEffect(() => {
     const host = hostRef.current;

@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.10
+## Current acceptance target - Version 0.8.11
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -215,6 +215,10 @@ captured Factorio image as a visual layer beneath the grid. Opacity, position,
 scale, rotation, visibility, and control locking are stored with named projects
 and recovery drafts. Reference pixels are deliberately excluded from Factorio
 blueprint exchange strings.
+
+Version `0.8.11` corrects advanced-canvas artwork decoding. Local icon data is
+decoded before Pixi sprites are constructed, so installed Factorio artwork is
+rendered on placed entities instead of leaving the labelled fallback shapes.
 
 ## Phase 8B delivered scope
 

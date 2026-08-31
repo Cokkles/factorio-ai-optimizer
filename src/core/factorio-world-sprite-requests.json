@@ -1,0 +1,562 @@
+[
+  {
+    "key": "transport-belt:0",
+    "spritePath": "base/graphics/entity/transport-belt/transport-belt.png",
+    "x": 0,
+    "y": 256,
+    "width": 128,
+    "height": 128
+  },
+  {
+    "key": "fast-transport-belt:0",
+    "spritePath": "base/graphics/entity/fast-transport-belt/fast-transport-belt.png",
+    "x": 0,
+    "y": 256,
+    "width": 128,
+    "height": 128
+  },
+  {
+    "key": "express-transport-belt:0",
+    "spritePath": "base/graphics/entity/express-transport-belt/express-transport-belt.png",
+    "x": 0,
+    "y": 256,
+    "width": 128,
+    "height": 128
+  },
+  {
+    "key": "underground-belt:0",
+    "spritePath": "base/graphics/entity/underground-belt/underground-belt-structure.png",
+    "x": 0,
+    "y": 192,
+    "width": 192,
+    "height": 192
+  },
+  {
+    "key": "fast-underground-belt:0",
+    "spritePath": "base/graphics/entity/fast-underground-belt/fast-underground-belt-structure.png",
+    "x": 0,
+    "y": 192,
+    "width": 192,
+    "height": 192
+  },
+  {
+    "key": "express-underground-belt:0",
+    "spritePath": "base/graphics/entity/express-underground-belt/express-underground-belt-structure.png",
+    "x": 0,
+    "y": 192,
+    "width": 192,
+    "height": 192
+  },
+  {
+    "key": "splitter:0",
+    "spritePath": "base/graphics/entity/splitter/splitter-north.png",
+    "x": 0,
+    "y": 0,
+    "width": 160,
+    "height": 70
+  },
+  {
+    "key": "fast-splitter:0",
+    "spritePath": "base/graphics/entity/fast-splitter/fast-splitter-north.png",
+    "x": 0,
+    "y": 0,
+    "width": 160,
+    "height": 70
+  },
+  {
+    "key": "express-splitter:0",
+    "spritePath": "base/graphics/entity/express-splitter/express-splitter-north.png",
+    "x": 0,
+    "y": 0,
+    "width": 160,
+    "height": 70
+  },
+  {
+    "key": "burner-inserter:0",
+    "spritePath": "base/graphics/entity/burner-inserter/burner-inserter-platform.png",
+    "x": 0,
+    "y": 0,
+    "width": 105,
+    "height": 79
+  },
+  {
+    "key": "burner-inserter:1",
+    "spritePath": "base/graphics/entity/burner-inserter/burner-inserter-hand-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 136
+  },
+  {
+    "key": "burner-inserter:2",
+    "spritePath": "base/graphics/entity/burner-inserter/burner-inserter-hand-closed.png",
+    "x": 0,
+    "y": 0,
+    "width": 72,
+    "height": 164
+  },
+  {
+    "key": "inserter:0",
+    "spritePath": "base/graphics/entity/inserter/inserter-platform.png",
+    "x": 0,
+    "y": 0,
+    "width": 105,
+    "height": 79
+  },
+  {
+    "key": "inserter:1",
+    "spritePath": "base/graphics/entity/inserter/inserter-hand-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 136
+  },
+  {
+    "key": "inserter:2",
+    "spritePath": "base/graphics/entity/inserter/inserter-hand-closed.png",
+    "x": 0,
+    "y": 0,
+    "width": 72,
+    "height": 164
+  },
+  {
+    "key": "long-handed-inserter:0",
+    "spritePath": "base/graphics/entity/long-handed-inserter/long-handed-inserter-platform.png",
+    "x": 0,
+    "y": 0,
+    "width": 105,
+    "height": 79
+  },
+  {
+    "key": "long-handed-inserter:1",
+    "spritePath": "base/graphics/entity/long-handed-inserter/long-handed-inserter-hand-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 136
+  },
+  {
+    "key": "long-handed-inserter:2",
+    "spritePath": "base/graphics/entity/long-handed-inserter/long-handed-inserter-hand-closed.png",
+    "x": 0,
+    "y": 0,
+    "width": 72,
+    "height": 164
+  },
+  {
+    "key": "fast-inserter:0",
+    "spritePath": "base/graphics/entity/fast-inserter/fast-inserter-platform.png",
+    "x": 0,
+    "y": 0,
+    "width": 105,
+    "height": 79
+  },
+  {
+    "key": "fast-inserter:1",
+    "spritePath": "base/graphics/entity/fast-inserter/fast-inserter-hand-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 136
+  },
+  {
+    "key": "fast-inserter:2",
+    "spritePath": "base/graphics/entity/fast-inserter/fast-inserter-hand-closed.png",
+    "x": 0,
+    "y": 0,
+    "width": 72,
+    "height": 164
+  },
+  {
+    "key": "bulk-inserter:0",
+    "spritePath": "base/graphics/entity/bulk-inserter/bulk-inserter-platform.png",
+    "x": 0,
+    "y": 0,
+    "width": 105,
+    "height": 79
+  },
+  {
+    "key": "bulk-inserter:1",
+    "spritePath": "base/graphics/entity/bulk-inserter/bulk-inserter-hand-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 136
+  },
+  {
+    "key": "bulk-inserter:2",
+    "spritePath": "base/graphics/entity/bulk-inserter/bulk-inserter-hand-closed.png",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 164
+  },
+  {
+    "key": "assembling-machine-1:0",
+    "spritePath": "base/graphics/entity/assembling-machine-1/assembling-machine-1.png",
+    "x": 0,
+    "y": 0,
+    "width": 214,
+    "height": 226
+  },
+  {
+    "key": "assembling-machine-2:0",
+    "spritePath": "base/graphics/entity/assembling-machine-2/assembling-machine-2.png",
+    "x": 0,
+    "y": 0,
+    "width": 214,
+    "height": 218
+  },
+  {
+    "key": "assembling-machine-3:0",
+    "spritePath": "base/graphics/entity/assembling-machine-3/assembling-machine-3.png",
+    "x": 0,
+    "y": 0,
+    "width": 214,
+    "height": 237
+  },
+  {
+    "key": "stone-furnace:0",
+    "spritePath": "base/graphics/entity/stone-furnace/stone-furnace.png",
+    "x": 0,
+    "y": 0,
+    "width": 151,
+    "height": 146
+  },
+  {
+    "key": "steel-furnace:0",
+    "spritePath": "base/graphics/entity/steel-furnace/steel-furnace.png",
+    "x": 0,
+    "y": 0,
+    "width": 171,
+    "height": 174
+  },
+  {
+    "key": "electric-furnace:0",
+    "spritePath": "base/graphics/entity/electric-furnace/electric-furnace.png",
+    "x": 0,
+    "y": 0,
+    "width": 239,
+    "height": 219
+  },
+  {
+    "key": "chemical-plant:0",
+    "spritePath": "base/graphics/entity/chemical-plant/chemical-plant.png",
+    "x": 0,
+    "y": 0,
+    "width": 220,
+    "height": 292
+  },
+  {
+    "key": "oil-refinery:0",
+    "spritePath": "base/graphics/entity/oil-refinery/oil-refinery.png",
+    "x": 0,
+    "y": 0,
+    "width": 386,
+    "height": 430
+  },
+  {
+    "key": "centrifuge:0",
+    "spritePath": "base/graphics/entity/centrifuge/centrifuge-C.png",
+    "x": 0,
+    "y": 0,
+    "width": 237,
+    "height": 214
+  },
+  {
+    "key": "lab:0",
+    "spritePath": "base/graphics/entity/lab/lab.png",
+    "x": 0,
+    "y": 0,
+    "width": 194,
+    "height": 174
+  },
+  {
+    "key": "burner-mining-drill:0",
+    "spritePath": "base/graphics/entity/burner-mining-drill/burner-mining-drill-N.png",
+    "x": 0,
+    "y": 0,
+    "width": 173,
+    "height": 188
+  },
+  {
+    "key": "electric-mining-drill:0",
+    "spritePath": "base/graphics/entity/electric-mining-drill/electric-mining-drill-N.png",
+    "x": 0,
+    "y": 0,
+    "width": 190,
+    "height": 208
+  },
+  {
+    "key": "small-electric-pole:0",
+    "spritePath": "base/graphics/entity/small-electric-pole/small-electric-pole.png",
+    "x": 0,
+    "y": 0,
+    "width": 72,
+    "height": 220
+  },
+  {
+    "key": "medium-electric-pole:0",
+    "spritePath": "base/graphics/entity/medium-electric-pole/medium-electric-pole.png",
+    "x": 0,
+    "y": 0,
+    "width": 84,
+    "height": 252
+  },
+  {
+    "key": "big-electric-pole:0",
+    "spritePath": "base/graphics/entity/big-electric-pole/big-electric-pole.png",
+    "x": 0,
+    "y": 0,
+    "width": 148,
+    "height": 312
+  },
+  {
+    "key": "substation:0",
+    "spritePath": "base/graphics/entity/substation/substation.png",
+    "x": 0,
+    "y": 0,
+    "width": 138,
+    "height": 270
+  },
+  {
+    "key": "boiler:0",
+    "spritePath": "base/graphics/entity/boiler/boiler-N-idle.png",
+    "x": 0,
+    "y": 0,
+    "width": 269,
+    "height": 221
+  },
+  {
+    "key": "steam-engine:0",
+    "spritePath": "base/graphics/entity/steam-engine/steam-engine-H.png",
+    "x": 0,
+    "y": 0,
+    "width": 352,
+    "height": 257
+  },
+  {
+    "key": "solar-panel:0",
+    "spritePath": "base/graphics/entity/solar-panel/solar-panel.png",
+    "x": 0,
+    "y": 0,
+    "width": 230,
+    "height": 224
+  },
+  {
+    "key": "accumulator:0",
+    "spritePath": "base/graphics/entity/accumulator/accumulator.png",
+    "x": 0,
+    "y": 0,
+    "width": 130,
+    "height": 189
+  },
+  {
+    "key": "pipe:0",
+    "spritePath": "base/graphics/entity/pipe/pipe-straight-vertical-single.png",
+    "x": 0,
+    "y": 0,
+    "width": 160,
+    "height": 160
+  },
+  {
+    "key": "pipe-to-ground:0",
+    "spritePath": "base/graphics/entity/pipe-to-ground/pipe-to-ground-up.png",
+    "x": 0,
+    "y": 0,
+    "width": 128,
+    "height": 128
+  },
+  {
+    "key": "pump:0",
+    "spritePath": "base/graphics/entity/pump/pump-north.png",
+    "x": 0,
+    "y": 0,
+    "width": 103,
+    "height": 164
+  },
+  {
+    "key": "storage-tank:0",
+    "spritePath": "base/graphics/entity/storage-tank/storage-tank.png",
+    "x": 0,
+    "y": 0,
+    "width": 219,
+    "height": 235
+  },
+  {
+    "key": "offshore-pump:0",
+    "spritePath": "base/graphics/entity/offshore-pump/offshore-pump_North.png",
+    "x": 0,
+    "y": 0,
+    "width": 90,
+    "height": 162
+  },
+  {
+    "key": "wooden-chest:0",
+    "spritePath": "base/graphics/entity/wooden-chest/wooden-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 62,
+    "height": 72
+  },
+  {
+    "key": "iron-chest:0",
+    "spritePath": "base/graphics/entity/iron-chest/iron-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 66,
+    "height": 76
+  },
+  {
+    "key": "steel-chest:0",
+    "spritePath": "base/graphics/entity/steel-chest/steel-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 64,
+    "height": 80
+  },
+  {
+    "key": "logistic-chest-passive-provider:0",
+    "spritePath": "base/graphics/entity/logistic-chest/passive-provider-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 66,
+    "height": 74
+  },
+  {
+    "key": "logistic-chest-storage:0",
+    "spritePath": "base/graphics/entity/logistic-chest/storage-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 66,
+    "height": 74
+  },
+  {
+    "key": "logistic-chest-requester:0",
+    "spritePath": "base/graphics/entity/logistic-chest/requester-chest.png",
+    "x": 0,
+    "y": 0,
+    "width": 66,
+    "height": 74
+  },
+  {
+    "key": "roboport:0",
+    "spritePath": "base/graphics/entity/roboport/roboport-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 228,
+    "height": 277
+  },
+  {
+    "key": "straight-rail:0",
+    "spritePath": "base/graphics/entity/rails/rail/rail-ties.png",
+    "x": 0,
+    "y": 256,
+    "width": 256,
+    "height": 256
+  },
+  {
+    "key": "straight-rail:1",
+    "spritePath": "base/graphics/entity/rails/rail/rail-backplates.png",
+    "x": 0,
+    "y": 256,
+    "width": 256,
+    "height": 256
+  },
+  {
+    "key": "straight-rail:2",
+    "spritePath": "base/graphics/entity/rails/rail/rail-metals.png",
+    "x": 0,
+    "y": 256,
+    "width": 256,
+    "height": 256
+  },
+  {
+    "key": "curved-rail-a:0",
+    "spritePath": "base/graphics/entity/rails/rail/rail-ties.png",
+    "x": 2048,
+    "y": 1536,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "key": "curved-rail-a:1",
+    "spritePath": "base/graphics/entity/rails/rail/rail-backplates.png",
+    "x": 2048,
+    "y": 1536,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "key": "curved-rail-a:2",
+    "spritePath": "base/graphics/entity/rails/rail/rail-metals.png",
+    "x": 2048,
+    "y": 1536,
+    "width": 512,
+    "height": 512
+  },
+  {
+    "key": "rail-signal:0",
+    "spritePath": "base/graphics/entity/rail-signal/rail-signal.png",
+    "x": 0,
+    "y": 0,
+    "width": 128,
+    "height": 128
+  },
+  {
+    "key": "rail-chain-signal:0",
+    "spritePath": "base/graphics/entity/rail-chain-signal/rail-chain-signal.png",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 98
+  },
+  {
+    "key": "train-stop:0",
+    "spritePath": "base/graphics/entity/train-stop/train-stop-ground.png",
+    "x": 0,
+    "y": 0,
+    "width": 386,
+    "height": 377
+  },
+  {
+    "key": "stone-wall:0",
+    "spritePath": "base/graphics/entity/wall/wall-single.png",
+    "x": 0,
+    "y": 0,
+    "width": 64,
+    "height": 86
+  },
+  {
+    "key": "gate:0",
+    "spritePath": "base/graphics/entity/gate/gate-vertical.png",
+    "x": 0,
+    "y": 0,
+    "width": 78,
+    "height": 120
+  },
+  {
+    "key": "gun-turret:0",
+    "spritePath": "base/graphics/entity/gun-turret/gun-turret-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 150,
+    "height": 118
+  },
+  {
+    "key": "laser-turret:0",
+    "spritePath": "base/graphics/entity/laser-turret/laser-turret-base.png",
+    "x": 0,
+    "y": 0,
+    "width": 138,
+    "height": 104
+  },
+  {
+    "key": "radar:0",
+    "spritePath": "base/graphics/entity/radar/radar.png",
+    "x": 0,
+    "y": 0,
+    "width": 196,
+    "height": 254
+  }
+]

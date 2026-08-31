@@ -14,7 +14,6 @@ export interface BlueprintRenderEntity {
   footprintHeight: number;
   rotation: number;
   selected: boolean;
-  iconUrl?: string;
 }
 
 export interface BlueprintRenderBounds {
@@ -47,7 +46,6 @@ const title = (value: string) => value.replace(/[-_]+/g, " ").replace(/\b\w/g, (
 export function createBlueprintRenderModel(
   entities: readonly BlueprintEntity[],
   selection: readonly number[],
-  iconMap: Readonly<Record<string, string>>
 ): BlueprintRenderEntity[] {
   const selected = new Set(selection);
   return entities.map((entity) => {
@@ -67,8 +65,7 @@ export function createBlueprintRenderModel(
       footprintWidth: quarterTurn ? height : width,
       footprintHeight: quarterTurn ? width : height,
       rotation: (entity.direction ?? 0) * Math.PI / 8,
-      selected: selected.has(entity.entity_number),
-      ...(iconMap[entity.name] ? { iconUrl: iconMap[entity.name] } : {})
+      selected: selected.has(entity.entity_number)
     };
   });
 }

@@ -4,7 +4,7 @@ The roadmap distinguishes delivered foundations from complete end-state phase
 requirements. A checkmark means the listed capability exists and is tested; it
 does not imply the entire future subsystem is finished.
 
-## Current acceptance target - Version 0.8.11
+## Current acceptance target - Version 0.8.12
 
 - ✅ Browser and Tauri desktop foundation
 - ✅ Curated Factorio 2.0 data subset
@@ -216,9 +216,12 @@ scale, rotation, visibility, and control locking are stored with named projects
 and recovery drafts. Reference pixels are deliberately excluded from Factorio
 blueprint exchange strings.
 
-Version `0.8.11` corrects advanced-canvas artwork decoding. Local icon data is
-decoded before Pixi sprites are constructed, so installed Factorio artwork is
-rendered on placed entities instead of leaving the labelled fallback shapes.
+Version `0.8.12` separates the two Factorio artwork roles. Inventory icons are
+used only by the build menus. Placed entities use cropped, footprint-scale world
+frames from the player's installed game, with source-relative direction and
+layer metadata. Unsupported or missing artwork falls back to readable schematic
+geometry; an inventory icon is never painted onto a world tile. The app ships
+only sprite metadata and reads all Wube artwork locally at runtime.
 
 ## Phase 8B delivered scope
 

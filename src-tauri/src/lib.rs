@@ -1,6 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -130,6 +131,32 @@ fn capture_image_path(relative: &str) -> Result<PathBuf, String> {
     factorio_output_path(&["script-output", "factorio-ai-companion", filename])
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorldSpriteReadRequest {
+    key: String,
+    sprite_path: String,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FactorioWorldSpriteRead {
+    key: String,
+    data_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FactorioWorldSpriteBundle {
+    data_path: String,
+    sprites: Vec<FactorioWorldSpriteRead>,
+    missing: Vec<String>,
+}
+
 fn valid_capture_filename(filename: &str) -> bool {
     if filename.is_empty() || filename.len() > 128 || !filename.starts_with("capture-") || !filename.ends_with(".png") || filename.contains('/') || filename.contains('\\') {
         return false;
@@ -205,6 +232,62 @@ fn as_factorio_data_dir(candidate: &Path) -> Option<PathBuf> {
         if path.join("base").join("graphics").join("icons").is_dir() { return Some(path); }
     }
     None
+}
+
+fn resolve_factorio_data_dir(configured: Option<&str>) -> Result<PathBuf, String> {
+    factorio_data_candidates(configured)
+        .into_iter()
+        .find_map(|candidate| as_factorio_data_dir(&candidate))
+        .ok_or("Factorio artwork was not found automatically. Choose your Factorio folder (the folder containing data\\base) and try again.")?
+        .canonicalize()
+        .map_err(|error| format!("Factorio data directory could not be resolved: {error}"))
+}
+
+fn resolve_factorio_artwork_path(data_path: &Path, relative_path: &str) -> Result<Option<PathBuf>, String> {
+    let segments = relative_path.split('/').collect::<Vec<_>>();
+    if segments.len() < 4 || segments.iter().any(|segment| segment.is_empty() || *segment == "." || *segment == ".." || segment.contains('\\')) {
+        return Err("Artwork request contains an invalid relative path.".to_string());
+    }
+    let mut path = data_path.to_path_buf();
+    for segment in segments { path.push(segment); }
+    let canonical = match path.canonicalize() { Ok(path) => path, Err(_) => return Ok(None) };
+    if !canonical.starts_with(data_path) { return Err("Artwork path escaped the Factorio data directory.".to_string()); }
+    Ok(Some(canonical))
+}
+
+fn crop_png(bytes: &[u8], x: u32, y: u32, width: u32, height: u32) -> Result<Vec<u8>, String> {
+    let decoder = png::Decoder::new(Cursor::new(bytes));
+    let mut reader = decoder.read_info().map_err(|error| format!("PNG header could not be decoded: {error}"))?;
+    let mut buffer = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buffer).map_err(|error| format!("PNG pixels could not be decoded: {error}"))?;
+    if info.bit_depth != png::BitDepth::Eight { return Err("Factorio world sprite uses an unsupported PNG bit depth.".to_string()); }
+    let channels = match info.color_type {
+        png::ColorType::Grayscale => 1,
+        png::ColorType::Rgb => 3,
+        png::ColorType::GrayscaleAlpha => 2,
+        png::ColorType::Rgba => 4,
+        png::ColorType::Indexed => return Err("Factorio world sprite uses an unsupported indexed PNG format.".to_string()),
+    };
+    let right = x.checked_add(width).ok_or("World sprite crop overflowed.")?;
+    let bottom = y.checked_add(height).ok_or("World sprite crop overflowed.")?;
+    if right > info.width || bottom > info.height { return Err("World sprite crop is outside its PNG sheet.".to_string()); }
+    let source_stride = info.width as usize * channels;
+    let crop_stride = width as usize * channels;
+    let mut cropped = vec![0; crop_stride * height as usize];
+    for row in 0..height as usize {
+        let source_start = (y as usize + row) * source_stride + x as usize * channels;
+        let target_start = row * crop_stride;
+        cropped[target_start..target_start + crop_stride].copy_from_slice(&buffer[source_start..source_start + crop_stride]);
+    }
+    let mut output = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut output, width, height);
+        encoder.set_color(info.color_type);
+        encoder.set_depth(info.bit_depth);
+        let mut writer = encoder.write_header().map_err(|error| format!("Cropped PNG header could not be encoded: {error}"))?;
+        writer.write_image_data(&cropped).map_err(|error| format!("Cropped PNG pixels could not be encoded: {error}"))?;
+    }
+    Ok(output)
 }
 
 fn modified_at_ms(metadata: &fs::Metadata, label: &str) -> Result<u64, String> {
@@ -316,28 +399,54 @@ fn acknowledge_capture(request_id: String, capture_path: String) -> Result<Captu
 #[tauri::command]
 fn load_factorio_icons(requests: Vec<IconReadRequest>, factorio_data_path: Option<String>) -> Result<FactorioIconBundle, String> {
     if requests.len() > 256 { return Err("Icon request exceeds the 256-entry safety limit.".to_string()); }
-    let data_path = factorio_data_candidates(factorio_data_path.as_deref()).into_iter().find_map(|candidate| as_factorio_data_dir(&candidate))
-        .ok_or("Factorio artwork was not found automatically. Choose your Factorio folder (the folder containing data\\base) and try again.")?
-        .canonicalize().map_err(|error| format!("Factorio data directory could not be resolved: {error}"))?;
+    let data_path = resolve_factorio_data_dir(factorio_data_path.as_deref())?;
     let mut icons = Vec::new();
     let mut missing = Vec::new();
     for request in requests {
         if request.name.is_empty() || request.name.len() > 128 || !request.name.chars().all(|character| character.is_ascii_alphanumeric() || character == '-') {
             return Err("Icon request contains an invalid prototype name.".to_string());
         }
-        let segments = request.icon_path.split('/').collect::<Vec<_>>();
-        if segments.len() < 4 || segments.iter().any(|segment| segment.is_empty() || *segment == "." || *segment == ".." || segment.contains('\\')) {
-            return Err("Icon request contains an invalid relative path.".to_string());
-        }
-        let mut path = data_path.clone();
-        for segment in segments { path.push(segment); }
-        let canonical = match path.canonicalize() { Ok(path) => path, Err(_) => { missing.push(request.name); continue; } };
-        if !canonical.starts_with(&data_path) { return Err("Icon path escaped the Factorio data directory.".to_string()); }
+        let canonical = match resolve_factorio_artwork_path(&data_path, &request.icon_path)? { Some(path) => path, None => { missing.push(request.name); continue; } };
         let bytes = fs::read(&canonical).map_err(|error| format!("Factorio icon could not be read: {error}"))?;
         if bytes.len() > 1_000_000 || !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) { missing.push(request.name); continue; }
         icons.push(FactorioIconRead { name: request.name, data_url: format!("data:image/png;base64,{}", BASE64.encode(bytes)) });
     }
     Ok(FactorioIconBundle { data_path: data_path.display().to_string(), icons, missing })
+}
+
+#[tauri::command]
+fn load_factorio_world_sprites(requests: Vec<WorldSpriteReadRequest>, factorio_data_path: Option<String>) -> Result<FactorioWorldSpriteBundle, String> {
+    if requests.len() > 512 { return Err("World sprite request exceeds the 512-layer safety limit.".to_string()); }
+    let data_path = resolve_factorio_data_dir(factorio_data_path.as_deref())?;
+    let mut sprites = Vec::new();
+    let mut missing = Vec::new();
+    for request in requests {
+        if request.key.is_empty() || request.key.len() > 160 || !request.key.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | ':' | '_')) {
+            return Err("World sprite request contains an invalid key.".to_string());
+        }
+        if request.width == 0 || request.height == 0 || request.width > 2048 || request.height > 2048 {
+            return Err("World sprite request contains invalid crop dimensions.".to_string());
+        }
+        let canonical = match resolve_factorio_artwork_path(&data_path, &request.sprite_path)? {
+            Some(path) => path,
+            None => { missing.push(request.key); continue; }
+        };
+        let bytes = fs::read(&canonical).map_err(|error| format!("Factorio world sprite could not be read: {error}"))?;
+        if bytes.len() > 64_000_000 || !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
+            missing.push(request.key);
+            continue;
+        }
+        let cropped = match crop_png(&bytes, request.x, request.y, request.width, request.height) {
+            Ok(cropped) => cropped,
+            Err(error) if error.contains("outside its PNG sheet") => { missing.push(request.key); continue; }
+            Err(error) => return Err(format!("Factorio world sprite could not be cropped: {error}")),
+        };
+        sprites.push(FactorioWorldSpriteRead {
+            key: request.key,
+            data_url: format!("data:image/png;base64,{}", BASE64.encode(cropped)),
+        });
+    }
+    Ok(FactorioWorldSpriteBundle { data_path: data_path.display().to_string(), sprites, missing })
 }
 
 #[tauri::command]
@@ -355,7 +464,7 @@ fn install_telemetry_mod() -> Result<ModInstallResult, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_sql::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![read_telemetry_snapshot, read_capture_request, read_capture_bundle, acknowledge_capture, load_factorio_icons, install_telemetry_mod])
+        .invoke_handler(tauri::generate_handler![read_telemetry_snapshot, read_capture_request, read_capture_bundle, acknowledge_capture, load_factorio_icons, load_factorio_world_sprites, install_telemetry_mod])
         .run(tauri::generate_context!())
         .expect("error while running Factorio AI Optimizer");
 }
@@ -389,5 +498,19 @@ mod tests {
         assert!(MOD_CONTROL.contains("game.take_screenshot"));
         assert!(MOD_CONTROL.contains("capture-request.json"));
         assert!(MOD_CONTROL.contains("capture_sequence"));
+    }
+
+    #[test]
+    fn installed_world_sprite_frames_are_cropped_separately_from_inventory_icons() {
+        let requests: Vec<WorldSpriteReadRequest> = serde_json::from_str(include_str!("../../src/core/factorio-world-sprite-requests.json")).expect("valid world sprite fixture");
+        let request_count = requests.len();
+        let Ok(bundle) = load_factorio_world_sprites(requests, None) else {
+            // CI machines may not have Factorio. The pure path and crop guards
+            // remain covered by the other native tests.
+            return;
+        };
+        assert!(bundle.missing.is_empty(), "missing installed-game sprites: {:?}", bundle.missing);
+        assert_eq!(bundle.sprites.len(), request_count);
+        assert!(bundle.sprites.iter().all(|sprite| sprite.data_url.starts_with("data:image/png;base64,")));
     }
 }

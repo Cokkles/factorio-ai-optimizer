@@ -26,6 +26,7 @@ import type {
   BlueprintEntityCategory,
 } from "../core/blueprint-types.ts";
 import type { BlueprintReferenceLayer } from "../core/blueprint-workspace.ts";
+import type { FactorioWorldSprite } from "../integrations/factorio-world-sprites.ts";
 
 const TILE = 32;
 const categoryColors: Record<BlueprintEntityCategory, number> = {
@@ -76,7 +77,7 @@ type Interaction =
 export interface BlueprintPixiCanvasProps {
   entities: readonly BlueprintEntity[];
   selection: readonly number[];
-  iconMap: Readonly<Record<string, string>>;
+  worldSprites: Readonly<Record<string, FactorioWorldSprite>>;
   referenceLayer?: BlueprintReferenceLayer;
   camera: BlueprintCamera;
   tool: string;
@@ -112,7 +113,7 @@ function drawGrid(world: Container, model: readonly BlueprintRenderEntity[]) {
 
 function drawEntity(
   entity: BlueprintRenderEntity,
-  texture?: Texture,
+  artwork?: DecodedWorldSprite,
   offset: EditorPoint = { x: 0, y: 0 },
   alpha = 1,
 ): Container {
@@ -129,24 +130,25 @@ function drawEntity(
     .roundRect(-width / 2, -height / 2, width, height, Math.min(7, TILE * 0.18))
     .fill({
       color: categoryColors[entity.category],
-      alpha: texture ? 0.38 : 0.88,
+      alpha: artwork ? 0.04 : 0.88,
     })
     .stroke({
       color: entity.selected ? 0xffefbf : 0xd9dfda,
-      width: entity.selected ? 4 : 1.5,
-      alpha: entity.selected ? 1 : 0.55,
+      width: entity.selected ? 4 : artwork ? 1 : 1.5,
+      alpha: entity.selected ? 1 : artwork ? 0.12 : 0.55,
     });
   container.addChild(body);
-  if (texture) {
-    const sprite = new Sprite(texture);
-    sprite.anchor.set(0.5);
-    sprite.scale.set(
-      Math.min(
-        (width - 6) / Math.max(1, sprite.texture.width),
-        (height - 6) / Math.max(1, sprite.texture.height),
-      ),
-    );
-    container.addChild(sprite);
+  if (artwork) {
+    const art = new Container();
+    art.rotation = -(artwork.sourceDirection * Math.PI) / 8;
+    for (const source of artwork.layers) {
+      const sprite = new Sprite(source.texture);
+      sprite.anchor.set(0.5);
+      sprite.scale.set(source.scale);
+      sprite.position.set(source.shift[0] * TILE, source.shift[1] * TILE);
+      art.addChild(sprite);
+    }
+    container.addChild(art);
   } else {
     const text = new Text({
       text: entity.label.slice(0, 2).toUpperCase(),
@@ -160,15 +162,26 @@ function drawEntity(
     text.anchor.set(0.5);
     container.addChild(text);
   }
-  const direction = new Graphics()
-    .moveTo(0, -height * 0.42)
-    .lineTo(0, -height * 0.12)
-    .stroke({ color: 0xffdf75, width: 3, alpha: 0.95 });
-  direction
-    .poly([-5, -height * 0.33, 0, -height * 0.46, 5, -height * 0.33])
-    .fill({ color: 0xffdf75, alpha: 0.95 });
-  container.addChild(direction);
+  if (!artwork) {
+    const direction = new Graphics()
+      .moveTo(0, -height * 0.42)
+      .lineTo(0, -height * 0.12)
+      .stroke({ color: 0xffdf75, width: 3, alpha: 0.95 });
+    direction
+      .poly([-5, -height * 0.33, 0, -height * 0.46, 5, -height * 0.33])
+      .fill({ color: 0xffdf75, alpha: 0.95 });
+    container.addChild(direction);
+  }
   return container;
+}
+
+interface DecodedWorldSprite {
+  sourceDirection: number;
+  layers: Array<{
+    texture: Texture;
+    scale: number;
+    shift: readonly [number, number];
+  }>;
 }
 
 function decodeTexture(dataUrl: string): Promise<Texture> {
@@ -214,7 +227,7 @@ function hitEntity(
 export function BlueprintPixiCanvas({
   entities,
   selection,
-  iconMap,
+  worldSprites,
   referenceLayer,
   camera,
   tool,
@@ -232,23 +245,30 @@ export function BlueprintPixiCanvas({
   const interactionRef = useRef<Interaction | null>(null);
   const [interaction, setInteraction] = useState<Interaction | null>(null);
   const [ready, setReady] = useState(false);
-  const [iconTextures, setIconTextures] = useState<Record<string, Texture>>({});
+  const [worldTextures, setWorldTextures] = useState<Record<string, DecodedWorldSprite>>({});
   const [referenceTexture, setReferenceTexture] = useState<Texture | undefined>();
   const model = useMemo(
-    () => createBlueprintRenderModel(entities, selection, iconMap),
-    [entities, selection, iconMap],
+    () => createBlueprintRenderModel(entities, selection),
+    [entities, selection],
   );
 
   useEffect(() => {
     let active = true;
-    void Promise.all(Object.entries(iconMap).map(async ([name, dataUrl]) => {
-      try { return [name, await decodeTexture(dataUrl)] as const; }
+    void Promise.all(Object.entries(worldSprites).map(async ([name, sprite]) => {
+      try {
+        const layers = await Promise.all(sprite.layers.map(async (layer) => ({
+          texture: await decodeTexture(layer.dataUrl),
+          scale: layer.scale,
+          shift: layer.shift,
+        })));
+        return [name, { sourceDirection: sprite.sourceDirection, layers }] as const;
+      }
       catch { return null; }
     })).then((entries) => {
-      if (active) setIconTextures(Object.fromEntries(entries.filter((entry): entry is readonly [string, Texture] => Boolean(entry))));
+      if (active) setWorldTextures(Object.fromEntries(entries.filter((entry): entry is readonly [string, DecodedWorldSprite] => Boolean(entry))));
     });
     return () => { active = false; };
-  }, [iconMap]);
+  }, [worldSprites]);
 
   useEffect(() => {
     let active = true;
@@ -338,7 +358,7 @@ export function BlueprintPixiCanvas({
       runtime.world.addChild(
         drawEntity(
           entity,
-          iconTextures[entity.name],
+          worldTextures[entity.name],
           interaction?.kind === "move" &&
             interaction.ids.includes(entity.entityNumber)
             ? moveOffset
@@ -361,9 +381,8 @@ export function BlueprintPixiCanvas({
             },
           ],
           [],
-          iconMap,
         )[0];
-        if (source) runtime.world.addChild(drawEntity(source, iconTextures[source.name], undefined, 0.58));
+        if (source) runtime.world.addChild(drawEntity(source, worldTextures[source.name], undefined, 0.58));
       }
     }
     if (interaction?.kind === "marquee") {
@@ -385,7 +404,7 @@ export function BlueprintPixiCanvas({
       );
     }
     applyCamera(cameraRef.current);
-  }, [model, ready, interaction, tool, iconTextures, referenceLayer, referenceTexture]);
+  }, [model, ready, interaction, tool, worldTextures, referenceLayer, referenceTexture]);
 
   useEffect(() => {
     const host = hostRef.current;

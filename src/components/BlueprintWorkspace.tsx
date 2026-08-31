@@ -35,6 +35,7 @@ import {
 import { profiles } from "../core/data.ts";
 import { SAMPLE_CIRCUIT_BLUEPRINT } from "../core/blueprint-fixtures.ts";
 import { loadLocalFactorioIcons } from "../integrations/factorio-icons.ts";
+import { loadLocalFactorioWorldSprites, type FactorioWorldSprite } from "../integrations/factorio-world-sprites.ts";
 import type { BlueprintCamera } from "../core/blueprint-render-model.ts";
 import type { EditorPlacement } from "../core/blueprint-editor-interactions.ts";
 import {
@@ -147,6 +148,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
   const [entityClipboard, setEntityClipboard] = useState<BlueprintEntity[]>([]);
   const [factorioDataPath, setFactorioDataPath] = useState(() => localStorage.getItem(iconPathKey) ?? "");
   const [iconMap, setIconMap] = useState<Record<string, string>>({});
+  const [worldSprites, setWorldSprites] = useState<Record<string, FactorioWorldSprite>>({});
   const [iconStatus, setIconStatus] = useState("Using labelled fallbacks until local Factorio artwork is found.");
   const processedImport = useRef("");
   const [liveIntent] = useState<null | { goal?: string; selectedEntity?: string | null; surface?: string | null; createdAt?: string }>(() => {
@@ -499,10 +501,13 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
     if (!automatic) announce("Looking for artwork in your local Factorio installation…", "pending");
     try {
       const bundle = await loadLocalFactorioIcons(vanillaEntityCatalogue, factorioDataPath);
+      const worldBundle = await loadLocalFactorioWorldSprites(vanillaEntityCatalogue.map((entity) => entity.name), bundle.dataPath);
       setIconMap(Object.fromEntries(bundle.icons.map((icon) => [icon.name, icon.dataUrl])));
+      setWorldSprites(worldBundle.sprites);
       setFactorioDataPath(bundle.dataPath);
       localStorage.setItem(iconPathKey, bundle.dataPath);
-      const message = `${bundle.icons.length} local Factorio icons loaded${bundle.missing.length ? `; ${bundle.missing.length} use labelled fallbacks` : ""}.`;
+      const worldMissing = vanillaEntityCatalogue.length - Object.keys(worldBundle.sprites).length;
+      const message = `${bundle.icons.length} inventory icons and ${Object.keys(worldBundle.sprites).length} world sprites loaded${bundle.missing.length || worldMissing ? `; ${Math.max(bundle.missing.length, worldMissing)} use labelled canvas fallbacks` : ""}.`;
       setIconStatus(`${message} Source: ${bundle.dataPath}`);
       if (!automatic) announce(message);
     } catch (reason) {
@@ -615,7 +620,7 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
         {canvasEngine === "advanced" && <Suspense fallback={<div className="bpw-pixi-shell"><span className="bpw-pixi-loading">Loading advanced renderer…</span></div>}><BlueprintPixiCanvas
           entities={entities}
           selection={snapshot.selection}
-          iconMap={iconMap}
+          worldSprites={worldSprites}
           referenceLayer={referenceLayer}
           camera={pixiCamera}
           tool={tool}
@@ -640,11 +645,16 @@ export function BlueprintWorkspace({ initialProfileId, pendingImport, onPendingI
             const active = snapshot.selection.includes(entity.entity_number);
             const width = catalogue?.width ?? (category === "machine" ? 2.5 : category === "belt" ? .9 : .8);
             const height = catalogue?.height ?? width;
+            const artwork = worldSprites[entity.name];
             const preview = dragPreview?.ids.includes(entity.entity_number) ? dragPreview : null;
             return <g className={`bpw-entity ${active ? "selected" : ""}`} key={entity.entity_number} transform={`translate(${entity.position.x + (preview?.dx ?? 0)} ${entity.position.y + (preview?.dy ?? 0)}) rotate(${(entity.direction ?? 0) * 22.5})`} onPointerDown={(event) => beginEntityDrag(event, entity)} onPointerMove={continueEntityDrag} onPointerUp={endEntityDrag} onPointerCancel={() => { entityDrag.current = null; setDragPreview(null); }}>
-              <rect x={-width / 2} y={-height / 2} width={width} height={height} rx={category === "machine" ? .22 : .1} fill={iconMap[entity.name] ? "rgba(20,25,21,.75)" : colors[category]} stroke={active ? "#fff1c9" : "rgba(245,246,245,.55)"} strokeWidth={active ? .16 : .07} />
-              {iconMap[entity.name] ? <image href={iconMap[entity.name]} x={-width / 2 + .08} y={-height / 2 + .08} width={Math.max(.2, width - .16)} height={Math.max(.2, height - .16)} preserveAspectRatio="xMidYMid meet" /> : <text textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(.5, width / 3)} fill="#f1eadf">{title(entity.name).split(" ").map((part) => part[0]).join("").slice(0, 3)}</text>}
-              <path d="M -.22 -.22 L .28 0 L -.22 .22 Z" fill="rgba(14,19,17,.82)" stroke="rgba(255,255,255,.35)" strokeWidth=".03" />
+              <rect x={-width / 2} y={-height / 2} width={width} height={height} rx={category === "machine" ? .22 : .1} fill={artwork ? "rgba(20,25,21,.04)" : colors[category]} stroke={active ? "#fff1c9" : artwork ? "rgba(245,246,245,.12)" : "rgba(245,246,245,.55)"} strokeWidth={active ? .16 : .07} />
+              {artwork ? <g transform={`rotate(${-(artwork.sourceDirection * 22.5)})`}>{artwork.layers.map((layer, index) => {
+                const spriteWidth = layer.width * layer.scale / 32;
+                const spriteHeight = layer.height * layer.scale / 32;
+                return <image key={index} href={layer.dataUrl} x={layer.shift[0] - spriteWidth / 2} y={layer.shift[1] - spriteHeight / 2} width={spriteWidth} height={spriteHeight} preserveAspectRatio="none" pointerEvents="none" />;
+              })}</g> : <text textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(.5, width / 3)} fill="#f1eadf">{title(entity.name).split(" ").map((part) => part[0]).join("").slice(0, 3)}</text>}
+              {!artwork && <path d="M -.22 -.22 L .28 0 L -.22 .22 Z" fill="rgba(14,19,17,.82)" stroke="rgba(255,255,255,.35)" strokeWidth=".03" />}
               {zoom > .8 && <text y={height / 2 + .45} textAnchor="middle" transform={`rotate(${-(entity.direction ?? 0) * 22.5})`} fontSize=".34" fill="#d7ded9">{entity.entity_number}</text>}
             </g>;
           })}
